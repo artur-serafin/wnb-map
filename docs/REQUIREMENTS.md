@@ -1,6 +1,6 @@
 # REQUIREMENTS: mapa przejazdu rolkowego
 
-Stan na 2026-11-25. **Organizator (WnB)** udostępnia pozycję i wgrywa trasę, **Uczestnik** ogląda stronę. Weryfikacja: **K6** = test obciążeniowy, **SYM** = symulator przejazdu (`ride.js`), **TEL** = ręczny test Artura na telefonie, **TEREN** = do potwierdzenia na prawdziwym przejeździe.
+Stan na 2026-11-29. **Organizator (WnB)** udostępnia pozycję i wgrywa trasę, **Uczestnik** ogląda stronę. Weryfikacja: **K6** = test obciążeniowy, **SYM** = symulator przejazdu (`ride.js`), **TEL** = ręczny test Artura na telefonie, **TEREN** = do potwierdzenia na prawdziwym przejeździe.
 
 ## 1. Wymagania funkcjonalne
 
@@ -37,7 +37,7 @@ Stan na 2026-11-25. **Organizator (WnB)** udostępnia pozycję i wgrywa trasę, 
 |---|---|---|
 | F-30 | Organizator definiuje punkty (Żabka, Lody) w `poi.json`: nazwa, pozycja (także wklejona z Google Maps), kilometr trasy | TEL |
 | F-31 | Znacznik POI nie zasłania trasy; ogon wskazuje dokładną pozycję punktu | TEL |
-| F-32 | ETA WnB do najbliższego punktu przed nim i do mety (z tyldą, zaokrąglone), prędkość z ostatnich 2 minut | SYM, TEREN |
+| F-32 | ETA WnB do najbliższego punktu przed nim i do mety (z tyldą, zaokrąglone), prędkość wyznaczana trybem `loc` lub `vel` z całego ogona | SYM, TEREN |
 | F-33 | Stany: „WnB jest tutaj" (stoi przy punkcie), „WnB stoi"; ETA do kolejnego dopiero po odjechaniu poza kilometr punktu | SYM |
 | F-34 | Bez trasy lub poza trasą (> 200 m) brak ETA | SYM |
 

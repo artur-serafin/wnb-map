@@ -88,3 +88,17 @@ Format: data – decyzja – powód – rozważane alternatywy
   „Brak sygnału od WnB”. Wystarczą szara kropka przycisku, szary znacznik oraz wiek pozycji
   w dymku; kliknięcie przycisku nadal pokazuje status tymczasowy. Próg i logika LOST/END
   pozostają bez zmian.
+- 2026-11-29 – Splash screen jest ograniczany przez `SPLASH_INTERVAL_MINUTES` i stan sesji
+  w `sessionStorage`: `0` oznacza każdy wpis, liczba minut ogranicza powtórzenie, a `infinity`
+  najwyżej jeden pokaz na sesję karty.
+- 2026-11-29 – Wyświetlanie aktualnej trasy ma osobny przycisk pobierania GPX jako pierwsze
+  narzędzie mapy. Sugerowana nazwa pliku pochodzi z tytułu trasy, spacje są zastępowane
+  myślnikami, a niedozwolone znaki są usuwane lub zastępowane.
+- 2026-11-29 – ETA obsługuje dwa tryby średniej: `loc` z odległości i czasu punktów ogona oraz
+  `vel` ze średnią ważoną czasem prędkości Traccar. Brak poprawnych danych w trybie `vel`
+  ukrywa ETA. Hybrid nie jest stosowany.
+- 2026-11-29 – Etykieta ETA jest trwałym tooltipem Leafleta i nie zniknie po kliknięciu trasy
+  lub POI. Znika tylko przy utracie rzeczywistego warunku wyświetlania lub w trybie edycji.
+- 2026-11-29 – W trybie edycji każdy POI z trasą może mieć przerywane połączenie do
+  najbliższego kilometra oraz kropkę na trasie. Tworzenie i drag automatycznie ustawiają
+  `km`, które jest zaokrąglane do trzech miejsc po przecinku. ETA jest wyłączone w edytorze.

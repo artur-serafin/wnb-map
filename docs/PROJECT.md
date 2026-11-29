@@ -9,10 +9,11 @@ także w tle.
 ## Stan na dziś
 - Status: działające MVP z trasą, POI i śledzeniem pozycji WnB
 - Hosting: OVH Personal, domena docelowa `https://arturserafin.com/wnb/`
-- Zrobione: ingest pozycji, mapa GPX, POI, ETA, języki PL/EN, upload danych,
-  tryb edycji POI i atomowy zapis przez osobny endpoint
-- Następny krok: końcowe testy przeglądarkowe i terenowe, aktualizacja środowiska
-  produkcyjnego i procedury sekretów
+- Zrobione: ingest pozycji, mapa GPX, POI, ETA z trybem `loc` lub `vel`,
+  pobieranie GPX, języki PL/EN, splash z limitem sesji, upload danych,
+  edycja POI z lokalizacją kilometra i atomowy zapis przez osobny endpoint
+- Aktualny stan: funkcje MVP są wdrożone, pozostają końcowe testy przeglądarkowe,
+  terenowe i procedura zabezpieczania/weryfikacji sekretów
 
 ## Wymagania (MVP)
 - Jedna aktualna trasa GPX lub przejazd bez trasy; oba stany obsługuje mapa.

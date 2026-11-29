@@ -1,6 +1,6 @@
 # RUNBOOK: instrukcja dla Organizatora (WnB)
 
-Wersja robocza z 2026-11-20. Adresy i sekrety uzupełniasz w sekcji 1, **poza repozytorium** (jest publiczne).
+Wersja zaktualizowana 2026-11-29. Adresy i sekrety uzupełniasz w sekcji 1, **poza repozytorium** (jest publiczne).
 
 ## Szybka ściąga
 
@@ -110,7 +110,7 @@ Generator przegląda pliki `.gpx` tylko w tym folderze, zapisuje nazwę pliku, t
 | szary znacznik i szara kropka przycisku WnB; wiek pozycji w dymku | brak danych ponad 8 minut; przycisk zachowuje zwykły wygląd, centruje ostatnią pozycję i pokazuje tymczasowy komunikat |
 | „Udostępnianie pozycji zakończone" | brak danych ponad 15 minut |
 
-- **Etykiety przy punktach i mecie:** „ETA ~38 min" (orientacyjnie, prędkość z ostatnich 2 minut), „WnB jest tutaj" (stoi przy punkcie), „WnB stoi" (stoi poza punktem). ETA do kolejnego punktu pojawia się dopiero, gdy WnB odjedzie od poprzedniego.
+- **Etykiety przy punktach i mecie:** „ETA ~38 min" (orientacyjnie). Tryb `loc` liczy średnią z odległości ogona, a `vel` średnią ważoną prędkości Traccar z całego ogona., „WnB jest tutaj" (stoi przy punkcie), „WnB stoi" (stoi poza punktem). ETA do kolejnego punktu pojawia się dopiero, gdy WnB odjedzie od poprzedniego.
 - **Poświata** przy brzegu ekranu wskazuje, w którą stronę jest WnB, gdy jego znacznika nie widać.
 
 ## 5. Gdy coś nie działa w trakcie
@@ -175,13 +175,13 @@ Wszystkie ustawienia mają komentarze w pliku. Najczęściej zmieniane:
 | `POLL_SECONDS` | 8 | jak często strona pobiera pozycję WnB |
 | `POI_AT_METERS` | 100 | jak blisko punktu WnB jest „w punkcie" |
 | `ETA_ROUND_MINUTES` | 5 | zaokrąglenie ETA powyżej 10 minut |
-| `ETA_SPEED_MODE` | loc | źródło średniej dla ETA: `loc` z odległości punktów ogona albo `vel` z prędkości Traccar |
+| `ETA_SPEED_MODE` | vel | źródło średniej dla ETA: `loc` z odległości punktów ogona albo `vel` z prędkości Traccar |
 | `ETA_MAX_SPEED_KMH` | 60 | maksymalna prędkość używana przez tryb `vel`; wyższa wartość jest odrzucana |
 | `ARROW_SPACING_PX`, `ARROW_SIZE_PX` | 110, 14 | gęstość i wielkość strzałek na trasie |
 | `SHOW_GLOW`, `GLOW_SHOW_DISTANCE` | true, false | poświata w stronę WnB i napis z odległością |
 | `SHOW_COMPASS`, `COMPASS_DECLINATION_DEG` | true, 7 | kompas Uczestnika, poprawka na północ geograficzną |
 | `TILE_URL` | OSM | źródło map (zmiana, gdy OSM zablokuje dostęp) |
-| `SPLASH_INTERVAL_MINUTES` | 5 | odstęp między ekranami startowymi; `0` = przy każdym wejściu, `'infinity'` = raz na sesję karty |
+| `SPLASH_INTERVAL_MINUTES` | infinity | odstęp między ekranami startowymi; `0` = przy każdym wejściu, `'infinity'` = raz na sesję karty |
 | `SPLASH_HOLD_MS` | 500 | ile ms logo pozostaje na pełnym ekranie przed zanikiem |
 | `SPLASH_FADE_MS` | 1000 | czas animacji zanikania ekranu startowego |
 

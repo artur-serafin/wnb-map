@@ -1,6 +1,6 @@
 # ARCHITECTURE: mapa przejazdu rolkowego
 
-Stan na 2026-11-20. Opisuje to, co jest zbudowane i przetestowane. Decyzje i ich uzasadnienia: `DECISIONS.md`.
+Stan na 2026-11-29. Opisuje aktualną implementację i przepływy danych. Decyzje i ich uzasadnienia: `DECISIONS.md`.
 
 ## 1. Przegląd
 
@@ -40,7 +40,7 @@ Cechy: brak logowania Uczestników, brak bazy danych, pozycje Uczestników nigdz
 | Komponent | Technologia | Rola |
 |---|---|---|
 | Traccar Client | aplikacja iOS (darmowa) | wysyła pozycję WnB w tle: High, Distance 25 m, bufor offline, heartbeat co ok. 5 min na postoju |
-| `ingest-<sekret>.php` | PHP | przyjmuje POST, waliduje, aktualizuje `live/latest.json` |
+| `ingest-<sekret>.php` | PHP | przyjmuje POST, waliduje pozycję i prędkość, aktualizuje `live/latest.json` |
 | `live/latest.json` | plik statyczny | bieżąca pozycja i ogon 120 s |
 | `upload-<sekret>.php` | PHP | formularz wgrywania, usuwania i archiwizacji trasy/POI |
 | `update-<sekret>.php` | PHP | opcjonalny endpoint trybu edycji: verify/save POI, walidacja i atomowa podmiana |
@@ -54,7 +54,7 @@ Zewnętrzne zależności: kafelki OpenStreetMap (bez gwarancji dostępności, wy
 
 ## 3. Przepływy danych
 
-**Pozycja WnB.** Traccar wysyła POST (`id, lat, lon, timestamp, accuracy, speed [węzły], altitude, batt…`). `ingest`: przyjmuje tylko POST i treść do 4 KB; ignoruje (odpowiada 200) żądania bez poprawnej pozycji, z czasem z przyszłości (> 300 s) lub starszym niż doba; przyjmuje tylko punkty nowsze od ostatniego; dopisuje punkt do ogona i przycina go do 120 s liczonych **od ostatniego punktu** (max 80 punktów); zapisuje atomowo (plik tymczasowy + `rename`, blokada `flock`); przy błędzie zapisu zwraca 500, żeby aplikacja ponowiła wysyłkę z bufora. Poziom baterii nie jest publikowany.
+**Pozycja WnB.** Traccar wysyła POST (`id, lat, lon, timestamp, accuracy, speed [węzły], altitude, batt…`). `ingest`: przyjmuje tylko POST i treść do 4 KB; ignoruje (odpowiada 200) żądania bez poprawnej pozycji, z czasem z przyszłości (> 300 s) lub starszym niż doba; przyjmuje tylko punkty nowsze od ostatniego; dopisuje punkt do ogona i przycina go do 120 s liczonych **od ostatniego punktu** (max 80 punktów); zapisuje przy każdym punkcie współrzędne, czas i prędkość Traccar przeliczoną z węzłów na km/h; starszy format ogona bez czwartego pola jest obsługiwany jako brak prędkości. Zapis jest atomowy (plik tymczasowy + `rename`, blokada `flock`); przy błędzie zapisu zwraca 500, żeby aplikacja ponowiła wysyłkę z bufora. Poziom baterii nie jest publikowany.
 
 ```json
 {"last":{"lat":52.209466,"lon":21.020395,"ts":1794776711,"acc":14,"speed_kmh":5.0},
@@ -69,16 +69,18 @@ Zewnętrzne zależności: kafelki OpenStreetMap (bez gwarancji dostępności, wy
 
 Do początkowego zbudowania lub odtworzenia indeksu z plików GPX służy tymczasowy `gpx-history/generate-routes-<sekret>.php`. Po sprawdzeniu wszystkich plików atomowo zastępuje `routes.json`; błąd walidacji nie zmienia istniejącego indeksu. Skrypt należy usunąć po użyciu.
 
-Widok historii jest częścią `index.html`; `?history=list` otwiera listę, a `?history=<nazwa-pliku.gpx>` bezpośredni podgląd trasy. Lista sortuje nazwy plików malejąco, z naturalnym sortowaniem liczb, filtruje po nazwie podczas wpisywania i zachowuje wyszukiwanie w adresie. Powrót z podglądu przywraca frazę i pozycję listy. Historia nie pobiera bieżącej trasy, POI ani `latest.json`: lista pokazuje samą mapę Warszawy, a podgląd rysuje wyłącznie archiwalny GPX. Lokalizacja Użytkownika jest uruchamiana automatycznie tylko w podglądzie, a przycisk lokalizacji WnB jest tam ukryty.
+Widok historii jest częścią `index.html`; `?history=list` otwiera listę, a `?history=<nazwa-pliku.gpx>` bezpośredni podgląd trasy. Lista sortuje nazwy plików malejąco, z naturalnym sortowaniem liczb, filtruje po nazwie podczas wpisywania i zachowuje wyszukiwanie w adresie. Powrót z podglądu przywraca frazę i pozycję listy. Samą listę przewija osobny obszar poniżej wyszukiwarki, bez widocznego paska przewijania; nagłówek, nawigacja i wyszukiwarka pozostają przyklejone do miejsca. Historia nie pobiera bieżącej trasy, POI ani `latest.json`: lista pokazuje samą mapę Warszawy, a podgląd rysuje wyłącznie archiwalny GPX. Lokalizacja Użytkownika jest uruchamiana automatycznie tylko w podglądzie, a przycisk lokalizacji WnB jest tam ukryty.
 
 ## 4. Logika po stronie przeglądarki (wszystko w `index.html`)
 
 - **Stany WnB** (czas od ostatniej pozycji): do 15 s prędkość; powyżej dopisek „X temu"; po 90 s (jechał) „Prawdopodobny postój"; po 480 s znacznik i kropka przycisku WnB są szare z takim samym ciemnym obrysem, bez stałego statusu, a dymek znacznika pokazuje wiek pozycji; kliknięcie przycisku centruje mapę na ostatnim punkcie i pokazuje status tymczasowy; po 900 s znacznik znika, a kropka przycisku pozostaje szara z kropkowanym obrysem, kliknięcie nie centruje mapy. Przycisk zachowuje wygląd pozostałych przycisków. „Postój" = ostatnia prędkość < 2 km/h lub jej brak (heartbeat). Progi i zachowanie znacznika pozostają w `config.js`; po 900 s nie wyświetla się osobny status „Udostępnianie zakończone".
 - **Komunikacja stanów trasy i WnB** (niezależna od POI): bez trasy i znacznika pojawia się półprzezroczysta plansza z informacją o publikacji i stałym terminie startu; z samą trasą tytuł informuje o najbliższej planowanej trasie; bez trasy, ale ze znacznikiem tytuł zachęca do dołączenia; z trasą i znacznikiem tytuł ma formę „Dołącz do nas: {tytuł} – {długość}”. Plansza jest ukryta w trybie edycji POI.
 - **Historia tras.** Zachęta do listy jest dostępna z planszy bez zaplanowanej trasy i z menu. W trybie listy mapę zakrywa półprzezroczysta, przewijalna lista; narzędzia mapy są ukryte. W podglądzie widoczne są zoom, dopasowanie trasy i lokalizacja Użytkownika, bez elementów bieżącego przejazdu, WnB i POI. Historia nie wymaga wirtualizacji dla kilkuset wpisów.
+- **Splash screen.** Dla `SPLASH_INTERVAL_MINUTES: 5` splash nie powtarza się wewnątrz tej samej sesji przeglądarki przez 5 minut. `0` oznacza pokazanie przy każdym wejściu/odświeżeniu, a `infinity` oznacza najwyżej jeden pokaz w każdej sesji karty. Licznik jest zapisywany w `sessionStorage`.
+- **Pobieranie GPX.** Przy dostępnej trasie pierwszy przycisk narzędzi mapy pobiera bieżący GPX. Nazwa proponowana przez przeglądarkę jest oparta na tytule trasy, spacje zamieniają się na myślniki, a końcówka `.gpx` jest dopisana raz.
 - **Statusy** są dodawane do wspólnego stosu pod nagłówkiem. Statusy istniejące są stałe, poza potwierdzeniem zapisu POI i informacjami z kliknięcia nieaktywnego przycisku WnB, które są tymczasowe. Identyczny status tymczasowy resetuje licznik, zamiast tworzyć duplikat. Wszystkie statusy zanikają/pokazują się z czasem `STATUS_FADE_MS`; widoczność tymczasowa jest sterowana przez `STATUS_TEMPORARY_MS`.
 - **Postęp WnB na trasie (km).** Dla każdego punktu ogona wyznaczane są kandydackie miejsca trasy w promieniu 200 m (po jednym na odrębny fragment, różnica > 150 m). Wybór rozstrzyga ścieżka o minimalnym koszcie (algorytm Viterbiego): odległość od trasy + zgodność przyrostu km z faktycznie przebytą drogą + zgodność kierunku jazdy z kierunkiem odcinka. To rozstrzyga trzy skrzyżowania trasy i start = meta.
-- **ETA.** Cele to POI z `km` oraz meta. Tryb `loc` liczy prędkość jako długość drogi z ogona / czas. Tryb `vel` liczy średnią ważoną czasem prędkości Traccar zapisanych przy wszystkich punktach ogona. Gdy w trybie `vel` nie ma żadnej poprawnej prędkości, ETA nie jest pokazywane. W trybie `loc` potrzebne jest co najmniej 30 s ogona. Wartości w trybie `vel` są ograniczane do `ETA_MAX_SPEED_KMH`. Stany: „WnB jest tutaj" (≤ 100 m od punktu i stoi), „WnB stoi", brak etykiety, dopóki ogon nie wyjedzie poza kilometr ostatniego punktu.
+- **ETA.** Cele to POI z `km` oraz meta. Tryb `loc` liczy prędkość jako długość drogi z ogona / czas. Tryb `vel` liczy średnią ważoną czasem prędkości Traccar zapisanych przy wszystkich punktach ogona. Gdy w trybie `vel` nie ma żadnej poprawnej prędkości, ETA nie jest pokazywane. W trybie `loc` potrzebne jest co najmniej 30 s ogona. Wartości w trybie `vel` są ograniczane do `ETA_MAX_SPEED_KMH`. Stany: „WnB jest tutaj" (≤ 100 m od punktu i stoi), „WnB stoi", brak etykiety, dopóki ogon nie wyjedzie poza kilometr ostatniego punktu. Etykieta ETA jest trwałym tooltipem Leaflet, więc pozostaje widoczna po kliknięciu trasy lub POI. W trybie edycji POI wszystkie etykiety ETA są wyłączone.
 - **Znaczniki POI.** Kółko z ikoną leży obok punktu, a ogon wskazuje dokładne współrzędne. Kierunek wybierany spośród 16 tak, by kółko było jak najdalej od trasy (przeliczany przy każdym przybliżeniu).
 - **Kilometr po dotknięciu trasy.** Najbliższe odcinki w pikselach (22 px); trafienia liczone jako różne miejsca dopiero gdy dzielą je ≥ 4 promienie dotknięcia (min. 150 m), dzięki czemu zakręty nie dają dwóch wartości, a prawdziwe skrzyżowania tak.
 - **Strzałki kierunku** co 110 px wzdłuż trasy (rysowane tylko w okolicy widoku), start i meta jako osobne znaczniki.
@@ -96,6 +98,9 @@ Widok historii jest częścią `index.html`; `?history=list` otwiera listę, a `
 | Wyciek sekretu przez nagłówek Referer | strona `upload`: `Referrer-Policy: no-referrer`, `noindex` |
 | Pliki robocze i logi dostępne z internetu | `.htaccess` blokuje `*.lock, *.tmp, *.log, *.prev`, wyłączony listing katalogów |
 | Sekret w publicznym repozytorium | w repozytorium tylko wzorce `ingest-ZMIEN-MNIE.php` i `upload-ZMIEN-MNIE.php` |
+| Ograniczenie 1000 czytelników | `latest.json` jest statyczne i ma 80 punktów ogona, ale brak CDN/edge cache; każdy czytelnik odpytuje plik co około 8 s |
+| Ograniczenie fałszywego ingest | współrzędne i timestamp są walidowane, prędkość i ogon są ograniczone rozmiarem; brak per-device, podpisu ani limitu częstotliwości |
+| Ograniczenie obciążenia PHP administracyjnego | endpointy mają sekret, limity wielkości i atomową podmianę; upload/archive nie mają wspólnego locka ani limitu historii |
 
 Prywatność: pozycja Uczestnika nie opuszcza jego telefonu. Strona nie ustawia ograniczeń Referer (wymaga tego OSM). Zewnętrzne serwery (OSM, cdnjs) widzą adres IP i oglądany fragment mapy. Serwer zapisuje standardowe logi dostępu (informacja w menu strony).
 
@@ -108,6 +113,14 @@ Prywatność: pozycja Uczestnika nie opuszcza jego telefonu. Strona nie ustawia 
 | Traccar Client w terenie (2 h 14 min, 614 punktów) | co 6–8 s w jeździe, opóźnienie ≤ 5 s, dokładność 6–14 m, ok. 7 pp baterii na godzinę |
 
 Rozmiary: `latest.json` ok. 2 KB, jedno wejście na stronę ok. 45 KB z serwera (Leaflet i kafelki z innych serwerów).
+
+Aktualne optymalizacje klienta:
+
+- geometrię trasy w pikselach buforuje się dla bieżącego zoomu i odświeża po zmianie zoomu lub trasy,
+- linie i kropki kilometra w edytorze są aktualizowane inkrementalnie, bez przebudowy wszystkich POI przy każdym zdarzeniu drag,
+- treści dymków i statusów są ustawiane ponownie tylko, gdy różnią się od poprzedniej wartości,
+- trwała etykieta ETA nie jest przebudowywana przy każdym kliknięciu trasy lub POI,
+- martwy kod i tymczasowy cache poprzedniej etykiety ETA zostały usunięte.
 
 ## 7. Struktura repozytorium i wdrożenie
 
@@ -212,7 +225,10 @@ Drag:
 - punkt przesuwa się tak, aby jego wskazywany punkt znajdował się pod wskaźnikiem;
 - strzałka i trasa pod znacznikiem nie są tą samą strefą kliknięcia,
 - jeśli wskaźnik dotrze do krawędzi widoku, mapa przesuwa się powoli w tym kierunku,
-- po puszczeniu współrzędne są dopisywane tylko do lokalnej kopii.
+- podczas przesuwania i po puszczeniu najbliższy kilometr trasy jest ustawiany i zaokrąglany do trzech miejsc po przecinku,
+- współrzędne i kilometr są aktualizowane lokalnie, bez natychmiastowego zapisu,
+- dla punktu z kilometrem rysowana jest przerywana linia od końca strzałki POI do odpowiedniego miejsca na trasie,
+- w miejscu kilometra rysowana jest mała kropka, a linie i kropki są aktualizowane inkrementalnie bez przebudowy wszystkich POI.
 
 Normalny widok zachowuje dotychczasową klikalność znacznika (dymek) i pomija klikalność strzałki.
 Pole kliknięcia jest ograniczone do kółka/ikony znacznika, bez ogona. W trybie edycji ogon
@@ -229,10 +245,10 @@ punktów. Wybór pozycji `k` przesuwa edytowany punkt na `k`, przesuwa elementy 
 nowym indexem i normalizuje ciąg. Oznacza to np. zmianę punktu 4 na pozycję 1 jako:
 `[4,1,2,3]`.
 
-Renderuje się wszystkie punkty, niezależnie od obecności trasy i kilometra. ETA jest wyłączane globalnie,
+Renderuje się wszystkie punkty, niezależnie od obecności trasy i kilometra. Przy tworzeniu nowego punktu w trybie edycji, przy dostępnej trasie, `km` jest automatycznie ustawiany na najbliższe miejsce na trasie. Jeśli punkt przesuwa się, `km` jest aktualizowany na bieżąco. Wartość pola jest zaokrąglana do trzech miejsc po przecinku, czyli do metra. ETA jest wyłączane globalnie,
 gdy którykolwiek punkt ma brak, pustą wartość lub niepoprawny `km`. Gdy wszystkie punkty mają
 poprawne km, dotychczasowa logika ETA działa z trasy. Bez trasy ETA nigdy nie działa, nawet gdy
-wszystkie punkty mają liczby w `km`.
+wszystkie punkty mają liczby w `km`. W trybie edycji ETA jest całkowicie ukryte i nie odświeżane.
 
 ### 9.6 Wgrywanie i usuwanie
 
