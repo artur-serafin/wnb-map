@@ -14,6 +14,7 @@ dotarcia do kolejnych punktów.
 - opcjonalną kolejność POI i opcjonalny kilometr trasy,
 - przejazdy z trasą lub bez trasy,
 - tryb edycji POI aktywowany osobnym sekretem,
+- połączenia POI z najbliższym kilometrem trasy i aktualizacja kilometra podczas przesuwania w edytorze,
 - upload i usuwanie GPX oraz POI,
 - archiwizacja tras do plików GPX z indeksem JSON,
 - pobieranie wyświetlanej trasy GPX z nazwą pliku opartą na jej tytule,
