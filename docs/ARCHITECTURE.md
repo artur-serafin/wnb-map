@@ -58,7 +58,7 @@ Zewnętrzne zależności: kafelki OpenStreetMap (bez gwarancji dostępności, wy
 
 ```json
 {"last":{"lat":52.209466,"lon":21.020395,"ts":1794776711,"acc":14,"speed_kmh":5.0},
- "tail":[[52.208602,21.01436,1794776594], …]}
+ "tail":[[52.208602,21.01436,1794776594,4.8], …]}
 ```
 
 **Strona w trybie normalnym.** Po otwarciu: język, trasa (`data/WnB.gpx`, pierwszy `trk`, kolejne identyczne punkty pomijane) i punkty POI niezależnie od obecności trasy. Startuje lokalizacja Uczestnika. Potem co 8 s pobranie `latest.json` (`?t=…`, `cache: no-store`); wiek pozycji liczony względem czasu serwera z nagłówka `Date`, a nie zegara telefonu. Pojedynczy błąd pobrania jest ignorowany, komunikat o braku połączenia po 2 z rzędu.
@@ -78,7 +78,7 @@ Widok historii jest częścią `index.html`; `?history=list` otwiera listę, a `
 - **Historia tras.** Zachęta do listy jest dostępna z planszy bez zaplanowanej trasy i z menu. W trybie listy mapę zakrywa półprzezroczysta, przewijalna lista; narzędzia mapy są ukryte. W podglądzie widoczne są zoom, dopasowanie trasy i lokalizacja Użytkownika, bez elementów bieżącego przejazdu, WnB i POI. Historia nie wymaga wirtualizacji dla kilkuset wpisów.
 - **Statusy** są dodawane do wspólnego stosu pod nagłówkiem. Statusy istniejące są stałe, poza potwierdzeniem zapisu POI i informacjami z kliknięcia nieaktywnego przycisku WnB, które są tymczasowe. Identyczny status tymczasowy resetuje licznik, zamiast tworzyć duplikat. Wszystkie statusy zanikają/pokazują się z czasem `STATUS_FADE_MS`; widoczność tymczasowa jest sterowana przez `STATUS_TEMPORARY_MS`.
 - **Postęp WnB na trasie (km).** Dla każdego punktu ogona wyznaczane są kandydackie miejsca trasy w promieniu 200 m (po jednym na odrębny fragment, różnica > 150 m). Wybór rozstrzyga ścieżka o minimalnym koszcie (algorytm Viterbiego): odległość od trasy + zgodność przyrostu km z faktycznie przebytą drogą + zgodność kierunku jazdy z kierunkiem odcinka. To rozstrzyga trzy skrzyżowania trasy i start = meta.
-- **ETA.** Cele to POI z `km` oraz meta. Prędkość: długość drogi z ogona / czas. ETA pokazywane tylko gdy WnB jedzie (ostatnia prędkość ≥ 2 km/h, dane nie starsze niż 90 s), z tyldą i zaokrąglone (powyżej 10 min do 5 min). Stany: „WnB jest tutaj" (≤ 100 m od punktu i stoi), „WnB stoi", brak etykiety, dopóki ogon nie wyjedzie poza kilometr ostatniego punktu.
+- **ETA.** Cele to POI z `km` oraz meta. Tryb `loc` liczy prędkość jako długość drogi z ogona / czas. Tryb `vel` liczy średnią ważoną czasem prędkości Traccar zapisanych przy wszystkich punktach ogona. Gdy w trybie `vel` nie ma żadnej poprawnej prędkości, ETA nie jest pokazywane. W trybie `loc` potrzebne jest co najmniej 30 s ogona. Wartości w trybie `vel` są ograniczane do `ETA_MAX_SPEED_KMH`. Stany: „WnB jest tutaj" (≤ 100 m od punktu i stoi), „WnB stoi", brak etykiety, dopóki ogon nie wyjedzie poza kilometr ostatniego punktu.
 - **Znaczniki POI.** Kółko z ikoną leży obok punktu, a ogon wskazuje dokładne współrzędne. Kierunek wybierany spośród 16 tak, by kółko było jak najdalej od trasy (przeliczany przy każdym przybliżeniu).
 - **Kilometr po dotknięciu trasy.** Najbliższe odcinki w pikselach (22 px); trafienia liczone jako różne miejsca dopiero gdy dzielą je ≥ 4 promienie dotknięcia (min. 150 m), dzięki czemu zakręty nie dają dwóch wartości, a prawdziwe skrzyżowania tak.
 - **Strzałki kierunku** co 110 px wzdłuż trasy (rysowane tylko w okolicy widoku), start i meta jako osobne znaczniki.

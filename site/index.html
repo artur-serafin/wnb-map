@@ -584,6 +584,32 @@ function km(a, b) {
 function formatDistanceKm(distanceKm) {
   return distanceKm.toLocaleString(lang || 'pl', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' km';
 }
+function normalizedVelocity(value) {
+  const max = Number(C.ETA_MAX_SPEED_KMH);
+  const limit = Number.isFinite(max) && max > 0 ? max : 60;
+  const speed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(speed) && speed >= 0 && speed <= limit ? speed : null;
+}
+function weightedTailVelocity(tail) {
+  if (!Array.isArray(tail) || tail.length < 2) return null;
+  let weightedSum = 0, weightedTime = 0;
+  for (let i = 1; i < tail.length; i++) {
+    const previous = tail[i - 1], current = tail[i];
+    const dt = current[2] - previous[2];
+    if (!Number.isFinite(dt) || dt <= 0) continue;
+    const previousSpeed = normalizedVelocity(previous[3]);
+    const currentSpeed = normalizedVelocity(current[3]);
+    let speed = null;
+    if (previousSpeed != null && currentSpeed != null) speed = (previousSpeed + currentSpeed) / 2;
+    else if (currentSpeed != null) speed = currentSpeed;
+    else if (previousSpeed != null) speed = previousSpeed;
+    if (speed != null) {
+      weightedSum += speed * dt;
+      weightedTime += dt;
+    }
+  }
+  return weightedTime > 0 ? weightedSum / weightedTime : null;
+}
 function routeDownloadFilename(title) {
   const safeTitle = (title || '')
     .trim()
@@ -607,6 +633,7 @@ function fmtAgo(s) {
 async function noRoute(historical) {   // przejazd bez trasy: pokazujemy mapę i POI, bez ETA i kilometra trasy
   routeState = 'none';
   routeGpxUrl = null;
+  clearEtaLabel();
   routeTitle = historical && historyEntry ? historyEntry.title : (C.NO_ROUTE_TITLE || '');
   routeDistanceKm = historical && historyEntry ? historyEntry.distanceKm : null;
   routeDistance = historical && historyEntry ? formatDistanceKm(historyEntry.distanceKm) : '';
@@ -621,6 +648,7 @@ async function loadRoute(url, historicalEntry) {
   const historical = !!historicalEntry;
   url = url || C.GPX_URL;
   routeGpxUrl = null;
+  clearEtaLabel();
   try {
     const res = await fetch(url, { cache: 'no-cache' });
     if (res.status === 404) {
@@ -1425,7 +1453,7 @@ function routeCands(ll) {
 // rozstrzyga ciągłość ruchu w ogonie (kolejne punkty muszą się układać w jazdę do przodu wzdłuż trasy) i kierunek jazdy.
 function computeProgress(o) {
   if (routeXY.length < 2 || !o || !o.tail || !o.tail.length) return null;
-  const all = o.tail.map(p => ({ ll: [p[0], p[1]], ts: p[2] }));
+  const all = o.tail.map(p => ({ ll: [p[0], p[1]], ts: p[2], speed: p[3] }));
   all.forEach(p => { p.c = routeCands(p.ll); });
   if (!all[all.length - 1].c.length) return null;            // WnB jest poza trasą
   const seq = all.filter(p => p.c.length);
@@ -1455,7 +1483,13 @@ function computeProgress(o) {
   let path = 0;
   for (let i = 1; i < all.length; i++) path += km(all[i - 1].ll, all[i].ll);
   const span = all[all.length - 1].ts - all[0].ts;
-  return { km: kms[kms.length - 1], q: kms[0], v: span >= 30 ? path / (span / 3600) : null };
+  const locVelocity = span >= 30 ? path / (span / 3600) : null;
+  const velVelocity = weightedTailVelocity(all.map(p => [p.ll[0], p.ll[1], p.ts, p.speed]));
+  const latestCandidates = seq[seq.length - 1].c.slice().sort((a, b) => a.d - b.d);
+  const ambiguous = latestCandidates.length > 1 &&
+    latestCandidates[1].d - latestCandidates[0].d <= C.ROUTE_MAX_OFFSET_METERS / 4 &&
+    Math.abs(latestCandidates[1].km - latestCandidates[0].km) > 0.15;
+  return { km: kms[kms.length - 1], q: kms[0], vLoc: locVelocity, vVel: velVelocity, ambiguous };
 }
 function updateProgress() {
   if (!org) { prog = null; progTs = null; return; }
@@ -1471,11 +1505,12 @@ function getTargets() {
   return t.sort((a, b) => a.km - b.km);
 }
 function etaInfo(pr, last, age, targets) {
-  if (!pr || age > C.LOST_AFTER_SECONDS) return null;
+  if (!pr || pr.ambiguous || age > C.LOST_AFTER_SECONDS) return null;
   const at = (C.POI_AT_METERS || 100) / 1000;
-  const v = pr.v != null ? pr.v : last.speed_kmh;   // do ETA: średnia prędkość z ogona
-  // Czy WnB jedzie, decyduje ostatnio zgłoszona prędkość (brak prędkości = heartbeat = postój)
-  const moving = age <= C.STOP_AFTER_SECONDS && last.speed_kmh != null && last.speed_kmh >= C.STILL_SPEED_KMH && v != null && v > 0;
+  const mode = C.ETA_SPEED_MODE === 'vel' ? 'vel' : 'loc';
+  const v = mode === 'vel' ? pr.vVel : pr.vLoc;
+  if (v == null) return null;
+  const moving = age <= C.STOP_AFTER_SECONDS && v >= C.STILL_SPEED_KMH;
   if (!moving) {   // WnB w punkcie: blisko punktu i stoi (albo przyszedł heartbeat bez prędkości)
     let near = null;
     targets.forEach(t => { const d = km([last.lat, last.lon], t.ll); if (d <= at && (!near || d < near.d)) near = { t, d }; });
@@ -1500,21 +1535,32 @@ function etaPlacement(t) {   // etykieta po zewnętrznej stronie kółka POI (al
   return ux > 0 ? { dir: 'right', offset: [POI_D * ux + POI_R, POI_D * uy] } : { dir: 'left', offset: [POI_D * ux - POI_R, POI_D * uy] };
 }
 let etaTip = null, etaKey = '';
+let etaLastValid = null;
+function clearEtaLabel() {
+  etaLastValid = null;
+  if (etaTip) { map.removeLayer(etaTip); etaTip = null; etaKey = ''; }
+}
 function setEtaLabel(t, text) {
-  if (!t || !text) { if (etaTip) { map.removeLayer(etaTip); etaTip = null; etaKey = ''; } return; }
+  if (!t || !text) return;
+  etaLastValid = { t, text };
   const pl = etaPlacement(t), key = t.id + '|' + pl.dir + '|' + pl.offset.map(Math.round).join(',');
   if (!etaTip || key !== etaKey) {
     if (etaTip) map.removeLayer(etaTip);
-    etaTip = L.tooltip({ direction: pl.dir, offset: pl.offset, className: 'etatip', opacity: 1 }).setLatLng(t.ll).setContent(text).addTo(map);
+    etaTip = L.tooltip({ permanent: true, interactive: false, direction: pl.dir, offset: pl.offset, className: 'etatip', opacity: 1 }).setLatLng(t.ll).setContent(text).addTo(map);
     etaKey = key;
   } else etaTip.setContent(text);
 }
+function restoreEtaLabel() {
+  if (etaLastValid) setEtaLabel(etaLastValid.t, etaLastValid.text);
+}
 function renderEta() {
-  if (C.SHOW_ETA === false || !org || !prog || !lang || routePts.length < 2 ||
-      (poiList.length && poiList.some(p => p.km == null))) { setEtaLabel(null); return; }
+  if (C.SHOW_ETA === false || !org || !lang || routePts.length < 2 ||
+      (poiList.length && poiList.some(p => p.km == null))) { clearEtaLabel(); return; }
+  if (!prog) { restoreEtaLabel(); return; }
   const age = (Date.now() + serverOffset) / 1000 - org.last.ts;
+  if (age > C.LOST_AFTER_SECONDS) { clearEtaLabel(); return; }
   const info = etaInfo(prog, org.last, age, getTargets());
-  if (!info) { setEtaLabel(null); return; }
+  if (!info) { restoreEtaLabel(); return; }
   const text = info.kind === 'at' ? fill(T.AT_POI || '{name} is here')
     : info.kind === 'stopped' ? fill(T.ETA_STOPPED || '{name} has stopped')
     : (T.ETA || 'ETA ~{t}').replace('{t}', fmtEta(info.minutes));

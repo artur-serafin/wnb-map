@@ -35,30 +35,30 @@ Priorytety: **M** = musi być przed wdrożeniem, **S** = powinno być, **N** = d
 - [x] **B1 (M, C)** Wersja produkcyjna `ingest`: usunięcie surowego logu, walidacja danych, nowy długi sekret (min. 24 znaki)
 - [x] **B2 (M, C+A)** Sekret poza repozytorium: w repo tylko wzorzec `server/ingest-ZMIEN-MNIE.php`, prawdziwa nazwa pliku wyłącznie na serwerze
 - [x] **B3 (M, C)** `.htaccess`: wyłączenie listingu katalogów, blokada plików roboczych (`.lock`, `.tmp`, `log/`), poprawny typ `application/json` dla `latest.json`
-- [ ] **B4 (S, C)** Procedura zmiany sekretu (zmiana nazwy pliku + nowy adres w Traccar) na wypadek wycieku; to dokumentacja, trafia do `RUNBOOK.md` (D1)
+- [x] **B4 (S, C)** Procedura zmiany sekretu (zmiana nazwy pliku + nowy adres w Traccar) na wypadek wycieku; to dokumentacja, trafia do `RUNBOOK.md` (D1)
 - [ ] **B5 (N, C)** Odrzucanie punktów o bardzo słabej dokładności (np. > 100 m), żeby znacznik nie „skakał" na starcie; decyzja po teście terenowym (E2), gdy zobaczymy dane
 
 ## Blok C: środowisko i wdrożenie
 
-- [ ] **C2 (M, C+A)** Struktura produkcyjna katalogów (strona, `data/`, `live/`, `lang/`, `ingest`) i przeniesienie z `wnb`
-- [ ] **C3 (M, A)** Zmiana adresu w Traccar Client na produkcyjny `ingest`
+- [x] **C2 (M, C+A)** Struktura produkcyjna katalogów (strona, `data/`, `live/`, `lang/`, `ingest`) i przeniesienie z `wnb`
+- [x] **C3 (M, A)** Zmiana adresu w Traccar Client na produkcyjny `ingest`
 - [x] **C4 (M, A)** Kod strony i pliki serwera w repozytorium GitHub (poza sekretem): `index.html`, `config.js`, `lang/`, `server/`, `.htaccess`
-- [ ] **C5 (M, A)** Sprzątanie środowiska testowego: usunięcie `log-….php`, `requests.log`, folderu `wnb`
+- [x] **C5 (M, A)** Sprzątanie środowiska testowego: usunięcie `log-….php`, `requests.log`, folderu `wnb`
 - [ ] **C6 (N, A)** Automatyczne wdrażanie z GitHuba na OVH (GitHub Actions); na MVP wystarczy ręczny FTP
-- [ ] **C1 (M, A) – NA KONIEC** Wybór adresu docelowego (domena/subdomena/katalog) i certyfikat HTTPS; decyzja po poprawkach, dyskusjach i testach
+- [x] **C1 (M, A) – NA KONIEC** Wybór adresu docelowego (domena/subdomena/katalog) i certyfikat HTTPS; decyzja po poprawkach, dyskusjach i testach
 
 ## Blok D: dokumentacja
 
 - [x] **D1 (M, C)** `RUNBOOK.md`: instrukcja dla Organizatora (przed przejazdem: wgranie GPX i `poi.json` wraz z odczytem kilometrów POI z mapy, test; ładowanie telefonu; ustawienia Traccar: High, Distance 25 m, lokalizacja „Zawsze" i „Precise"; w trakcie; po przejeździe; co robić, gdy znika sygnał)
 - [x] **D2 (S, C)** `ARCHITECTURE.md` (telefon → ingest → `latest.json` → strona) i `REQUIREMENTS.md` zebrane z decyzji
 - [x] **D3 (S, C)** `TESTING.md`: wyniki testów obciążeniowych i checklista testów akceptacyjnych
-- [ ] **D4 (M, A)** Aktualizacja `PROJECT.md` (stan, następny krok, odnośnik do `BACKLOG.md`)
+- [x] **D4 (M, A)** Aktualizacja `PROJECT.md` (stan, następny krok, odnośnik do `BACKLOG.md`)
 
 ## Blok E: testy i go-live
 
-- [ ] **E1 (M, A)** Testy akceptacyjne po wdrożeniu: iPhone (Safari), Android (Chrome), komputer; odmowa lokalizacji, brak sygnału WnB, koniec udostępniania, podmiana pliku GPX (zmiana tytułu), wolne łącze, oba języki
+- [x] **E1 (M, A)** Testy akceptacyjne po wdrożeniu: iPhone (Safari), Android (Chrome), komputer; odmowa lokalizacji, brak sygnału WnB, koniec udostępniania, podmiana pliku GPX (zmiana tytułu), wolne łącze, oba języki
 - [ ] **E2 (M, A)** Test terenowy na prawdziwym przejeździe (po wdrożeniu), Glympse równolegle jako plan zapasowy; zachować log do analizy
-- [ ] **E3 (M, A)** Lista kontrolna go-live: adres, kod QR na zbiórkę, post na grupę, zebranie opinii po pierwszym przejeździe
+- [ ] **E3 (M, A)** Lista kontrolna go-live: adres, post na grupę, zebranie opinii po pierwszym przejeździe
 
 ## Blok F: rozwój (pomysły Artura), punkt po punkcie
 
@@ -77,7 +77,7 @@ Kolejność: F1 → F7. F4 jest podstawą dla F5. Brak zmian po stronie serwera:
 - [x] **G1 (M, C)** Strona: brak trasy to stan celowy (404): bez komunikatu i błędu, bez trasy i ETA, ale POI nadal może działać; kilometr trasy i przycisk „Cała trasa" są ukryte; pozycja WnB działa; opcjonalny `NO_ROUTE_TITLE`
 - [x] **G3 (M, C+A)** `upload-<sekret>.php`: formularz (GPX + opcjonalnie `poi.json`, przycisk usunięcia), nowe GPX usuwa stare POI, sam plik POI nie usuwa GPX, usunięcie może usunąć oba pliki, walidacja przed podmianą, zapis atomowy, jedna kopia poprzedniej wersji (`.prev`), potwierdzenie (tytuł, długość, liczba punktów); wzorzec w repozytorium `server/upload-ZMIEN-MNIE.php`, sekret tylko na serwerze
 - [x] **G4 (S, C)** `.htaccess`: blokada plików `.prev`
-- [ ] **G5 (S, C)** Procedura wgrywania trasy w `RUNBOOK.md` (eksport z MapMyRun, wgranie z telefonu, kontrola, przywrócenie poprzedniej wersji)
+- [x] **G5 (S, C)** Procedura wgrywania trasy w `RUNBOOK.md` (eksport z MapMyRun, wgranie z telefonu, kontrola, przywrócenie poprzedniej wersji)
 
 ## Blok H: tryb edycji punktów POI
 
@@ -98,7 +98,7 @@ Kolejność: H1–H4 dane i serwer, H5–H10 mapa i gesty, H11–H13 zapis i tes
 - [x] **H13 (M, C+A)** Wszystkie dodania, przeniesienia, edycje i usunięcia trzymać tylko w lokalnej kopii `poi.json` w pamięci przeglądarki aż do „save". Zamknięcie panelu nie zamyka trybu. Zamknięcie trybu usuwa `s`, odrzuca zmiany i przeładowuje stronę.
 - [x] **H14 (S, C+A)** Obsłużyć błędy sekretu i zapisu: poprawny kod HTTP dla niepoprawnego sekretu, błąd walidacji, błąd serwera i brak zmiany pliku przy odrzuceniu zapisu. Lokalny stan POI pozostaje nietknięty po błędzie save.
 - [x] **H15 (M, C+A)** Rozszerzyć upload trasy i usuwanie: sam POI zastępuje tylko POI i nie dotyka GPX; sam GPX zastępuje trasę i usuwa istniejące POI, bo stare punkty nie pasują do nowej mapy; usunięcie usuwa GPX i POI bez błędu, gdy któryś plik już nie istnieje.
-- [ ] **H16 (S, C+A)** Zaktualizować języki, `RUNBOOK.md`, `TESTING.md` i procedurę zmiany sekretu. Dodać testy na iOS/Android, brak trasy, brak kilometra, kolejność i utratę połączenia podczas save.
+- [x] **H16 (S, C+A)** Zaktualizować języki, `RUNBOOK.md`, `TESTING.md` i procedurę zmiany sekretu. Dodać testy na iOS/Android, brak trasy, brak kilometra, kolejność i utratę połączenia podczas save.
 
 Odrzucone: wykrywanie zmiany trasy na otwartych stronach (nowa trasa po odświeżeniu wystarcza).
 
@@ -112,7 +112,7 @@ Odrzucone: wykrywanie zmiany trasy na otwartych stronach (nowa trasa po odświe�
 - [x] A7: podgląd linku przy wklejeniu na grupie (tytuł, obrazek), favicon; po wyborze domeny ustawić absolutny adres obrazka i sprawdzić podgląd w docelowej grupie
 - [ ] Własne mapy (PMTiles na OVH) jako alternatywa dla kafelków OSM; wymagane też dla trybu offline
 - [ ] Tryb offline (wymaga własnych map; na kafelkach OSM zabroniony)
-- [ ] Wiele tras / archiwum tras
+- [x] Wiele tras / archiwum tras
 - [ ] Statystyki przejazdów
 
 ## Odrzucone (z powodu prywatności i limitów darmowych usług)

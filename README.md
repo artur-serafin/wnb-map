@@ -9,6 +9,7 @@ dotarcia do kolejnych punktów.
 - mapa Leaflet z kafelkami OpenStreetMap,
 - trasę GPX z strzałkami kierunku, startem i metą,
 - bieżącą pozycję WnB i dwuminutowy ogon,
+- konfigurację ETA w trybie `loc` z odległości ogona albo `vel` ze średniej prędkości Traccar z ogona,
 - punkty POI typu `zabka`, `lody` i `default`,
 - opcjonalną kolejność POI i opcjonalny kilometr trasy,
 - przejazdy z trasą lub bez trasy,

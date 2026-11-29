@@ -64,7 +64,12 @@ $lastTs = $tail ? (int) end($tail)[2] : 0;
 
 // Przyjmujemy tylko punkty nowsze od ostatniego (bufor offline może wysłać stare lub zdublowane).
 if ($ts > $lastTs) {
-    $tail[] = [round($lat, 6), round($lon, 6), $ts];
+    $speedKmh = $spd !== null ? round(max(0.0, $spd) * 1.852, 1) : null;
+    $tail[] = [round($lat, 6), round($lon, 6), $ts, $speedKmh];
+    $tail = array_values(array_map(
+        fn($p) => count($p) >= 4 ? $p : [$p[0], $p[1], $p[2], null],
+        $tail
+    ));
     $cut    = $ts - TAIL_SECONDS;
     $tail   = array_values(array_filter($tail, fn($p) => $p[2] >= $cut));
     $tail   = array_slice($tail, -MAX_POINTS);

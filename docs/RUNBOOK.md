@@ -175,6 +175,8 @@ Wszystkie ustawienia mają komentarze w pliku. Najczęściej zmieniane:
 | `POLL_SECONDS` | 8 | jak często strona pobiera pozycję WnB |
 | `POI_AT_METERS` | 100 | jak blisko punktu WnB jest „w punkcie" |
 | `ETA_ROUND_MINUTES` | 5 | zaokrąglenie ETA powyżej 10 minut |
+| `ETA_SPEED_MODE` | loc | źródło średniej dla ETA: `loc` z odległości punktów ogona albo `vel` z prędkości Traccar |
+| `ETA_MAX_SPEED_KMH` | 60 | maksymalna prędkość używana przez tryb `vel`; wyższa wartość jest odrzucana |
 | `ARROW_SPACING_PX`, `ARROW_SIZE_PX` | 110, 14 | gęstość i wielkość strzałek na trasie |
 | `SHOW_GLOW`, `GLOW_SHOW_DISTANCE` | true, false | poświata w stronę WnB i napis z odległością |
 | `SHOW_COMPASS`, `COMPASS_DECLINATION_DEG` | true, 7 | kompas Uczestnika, poprawka na północ geograficzną |

@@ -43,7 +43,9 @@ const CONFIG = {
   SHOW_ETA: true,                   // etykiety ETA przy punktach i mecie (false = ukryj)
   ROUTE_MAX_OFFSET_METERS: 20,      // dalej niż tyle metrów od trasy WnB uznajemy za "poza trasą" (bez ETA)
   POI_AT_METERS: 100,               // blisko punktu = w odległości do tylu metrów
-  ETA_ROUND_MINUTES: 5,              // ETA powyżej 10 min zaokrąglamy do tylu minut (1 = bez zaokrąglania)
+  ETA_ROUND_MINUTES: 1,              // ETA powyżej 10 min zaokrąglamy do tylu minut (1 = bez zaokrąglania)
+  ETA_SPEED_MODE: 'vel',             // średnia prędkości dla ETA: 'loc' = odległość punktów ogona, 'vel' = prędkość Traccar
+  ETA_MAX_SPEED_KMH: 60,             // maksymalna prędkość używana przez tryb 'vel'; błądne wartości wyżej są odrzucane
   SHOW_GLOW: true,                  // false = wyłącz poświatę
   GLOW_SIZE_PX: 220,                // wielkość poświaty (px)
   GLOW_OPACITY: 0.8,                // intensywność przy samym brzegu (0 do 1)
