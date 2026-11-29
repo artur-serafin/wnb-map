@@ -80,12 +80,12 @@ const CONFIG = {
   // ---------- Mapa ----------
   TILE_URL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', // źródło kafelków mapy
   TILE_ATTRIBUTION: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', //kafelki od OSM
-
   //TILE_URL: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=[carto-key]',  // kafelki mapy Carto Voyager)
   //TILE_ATTRIBUTION: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, © <a href="https://carto.com/attributions">CARTO</a>',  // kafelki od CARTO
   MAX_ZOOM: 19,                     // największe dozwolone przybliżenie
   FOCUS_ZOOM: 16,                   // przybliżenie po naciśnięciu przycisku "Moja pozycja" / "WnB"
   FIT_PADDING: 20,                  // margines (px) wokół trasy przy "Cała trasa"
+  LOG_CURRENT_ZOOM_VALUE: false,     // true = po każdym zoom-in lub zoom-out wyślij do konsoli aktualną wartość zoomu (debugowanie)
 
   // ---------- Lokalizacja Uczestnika ----------
   GEO_HIGH_ACCURACY: true,          // true = dokładny GPS (więcej baterii), false = oszczędniej

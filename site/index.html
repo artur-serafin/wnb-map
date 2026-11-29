@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="index, follow">
+<meta name="googlebot" content="noindex">
 <script>
 if (window.location.protocol === 'http:') {
   window.location.replace('https://' + window.location.host + window.location.pathname + window.location.search + window.location.hash);
@@ -48,7 +49,7 @@ if (window.location.protocol === 'http:') {
 <link rel="canonical" href="https://wtoreknabulwarach.pl/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://wtoreknabulwarach.pl/">
-<meta property="og:title" content="Wtorek na Bulwarach — przejazdy rolkowe">
+<meta property="og:title" content="Wtorek na Bulwarach — widzimy się na rolkach!">
 <meta property="og:description" content="Sprawdź trasę i aktualną pozycję WnB podczas wspólnego przejazdu w Warszawie.">
 <meta property="og:image" content="https://wtoreknabulwarach.pl/preview.png">
 <meta property="og:image:secure_url" content="https://wtoreknabulwarach.pl/preview.png">
@@ -932,7 +933,12 @@ function refreshSfLabels() {
 }
 const LABELS_MIN_ZOOM = C.LABELS_MIN_ZOOM || 16;   // etykiety "Start"/"Meta" od tego przybliżenia
 function updateFar() { map.getContainer().classList.toggle('far', map.getZoom() < LABELS_MIN_ZOOM); }
-map.on('zoomend', () => { routePixelCache = null; routePixelZoom = null; updateFar(); });
+map.on('zoomend', () => {
+  routePixelCache = null;
+  routePixelZoom = null;
+  updateFar();
+  if (C.LOG_CURRENT_ZOOM_VALUE) console.log('Aktualny zoom:', map.getZoom());
+});
 
 // ---------- kilometraż trasy (dotknięcie trasy) ----------
 function fmtKm(v) {

@@ -17,6 +17,10 @@ Options -Indexes
   Require all denied
 </FilesMatch>
 
+<FilesMatch "\.(html|png|txt)$">
+  Require all granted
+</FilesMatch>
+
 <IfModule mod_headers.c>
   # Przeglądarka nie zgaduje typu pliku
   Header set X-Content-Type-Options "nosniff"
@@ -26,3 +30,11 @@ Options -Indexes
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
 </IfModule>
+
+# Ignore Range headers so Facebook receives HTTP 200 instead of 206 + gzip
+<IfModule mod_headers.c>
+  RequestHeader unset Range
+  Header unset Accept-Ranges
+</IfModule>
+
+Header set X-Robots-Tag "googlebot: noindex"
