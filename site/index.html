@@ -74,7 +74,7 @@ if (window.location.protocol === 'http:') {
   .headerAction svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .headerAction[hidden] { display: none; }
   .stage { flex: 1; min-height: 0; position: relative; }
-  #map { position: absolute; inset: 0; }
+  #map { position: absolute; inset: 0; outline-style: none !important; }
   #notes { position: absolute; top: 10px; left: 0; right: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
   .pill { font-variant-numeric: tabular-nums; max-width: 90%; padding: .35rem .9rem; border-radius: 999px; background: rgba(20,33,61,.82); color: #fff; font-size: .9rem; text-align: center; }
   .statusItem { opacity: 0; transition-property: opacity; transition-timing-function: ease; }
