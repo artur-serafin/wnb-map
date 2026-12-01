@@ -173,6 +173,34 @@ function writeHistoryRoutes(array $routes): void {
     }
 }
 
+function incrementRouteNumber(string $number): string {
+    for ($i = strlen($number) - 1; $i >= 0; $i--) {
+        if ($number[$i] !== '9') {
+            $number[$i] = (string) ((int) $number[$i] + 1);
+            return $number;
+        }
+        $number[$i] = '0';
+    }
+    return '1' . $number;
+}
+
+function nextHistoryFilename(array $existingFiles): string {
+    $maxNumber = null;
+    foreach ($existingFiles as $file) {
+        if (preg_match('/\Aroute([0-9]+)(?:-[0-9]+)?\.gpx\z/', $file, $match)) {
+            $number = ltrim($match[1], '0');
+            $number = $number === '' ? '0' : $number;
+            if ($maxNumber === null || strlen($number) > strlen($maxNumber) ||
+                (strlen($number) === strlen($maxNumber) && strcmp($number, $maxNumber) > 0)) {
+                $maxNumber = $number;
+            }
+        }
+    }
+
+    $number = $maxNumber === null ? '1' : incrementRouteNumber($maxNumber);
+    return 'route' . $number . '.gpx';
+}
+
 function archiveCurrentRoute(): array {
     $source = DATA_DIR . '/' . GPX_NAME;
     if (!is_file($source)) throw new RuntimeException('Nie ma bieżącej trasy do przeniesienia.');
@@ -187,12 +215,19 @@ function archiveCurrentRoute(): array {
     }
 
     $routes = readHistoryRoutes();
-    $base = 'route' . time();
-    $file = $base . '.gpx';
-    $suffix = 1;
+    $historyFiles = glob(HISTORY_DIR . '/*.gpx');
+    if ($historyFiles === false) throw new RuntimeException('Nie można odczytać nazw plików historii tras.');
+    $existingFiles = array_map('basename', $historyFiles);
+    foreach (array_column($routes, 'file') as $indexedFile) {
+        $existingFiles[] = $indexedFile;
+    }
+    $file = nextHistoryFilename($existingFiles);
     while (file_exists(HISTORY_DIR . '/' . $file) || in_array($file, array_column($routes, 'file'), true)) {
-        $file = $base . '-' . $suffix . '.gpx';
-        $suffix++;
+        if (preg_match('/\Aroute([0-9]+)\.gpx\z/', $file, $match)) {
+            $file = 'route' . incrementRouteNumber($match[1]) . '.gpx';
+        } else {
+            throw new RuntimeException('Nie można wygenerować nazwy pliku historii.');
+        }
     }
 
     $destination = HISTORY_DIR . '/' . $file;
