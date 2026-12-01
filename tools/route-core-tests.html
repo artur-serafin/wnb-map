@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPX core tests</title>
+<style>
+  body { margin: 2rem; font: 16px/1.5 system-ui, sans-serif; color: #14213d; }
+  .pass { color: #16794b; }
+  .fail { color: #b42318; }
+</style>
+</head>
+<body>
+<h1>GPX core tests</h1>
+<pre id="results" aria-live="polite"></pre>
+<script src="../site/route-core.js"></script>
+<script>
+const results = document.getElementById('results');
+const tests = [];
+function test(name, run) { tests.push({ name, run }); }
+function assert(condition, message) { if (!condition) throw new Error(message || 'Assertion failed'); }
+function equal(actual, expected, message) {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), message || JSON.stringify(actual) + ' !== ' + JSON.stringify(expected));
+}
+function throws(run, pattern) {
+  let error = null;
+  try { run(); } catch (e) { error = e; }
+  assert(error && pattern.test(error.message), 'Expected error matching ' + pattern);
+}
+
+const sample = '<?xml version="1.0"?>' +
+  '<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Test &amp; Route</name><trkseg>' +
+  '<trkpt lat="52.23" lon="21.00"/><trkpt lat="52.23" lon="21.00"/>' +
+  '<trkpt lat="52.23" lon="21.20"/><trkpt lat="52.24" lon="21.20"/>' +
+  '</trkseg></trk><trk><name>Ignored track</name><trkseg>' +
+  '<trkpt lat="1" lon="1"/><trkpt lat="2" lon="2"/>' +
+  '</trkseg></trk></gpx>';
+
+test('parses the first track, title and unique consecutive points', () => {
+  const route = WnBRoute.parseGpx(sample);
+  equal(route.title, 'Test & Route');
+  equal(route.points, [[52.23, 21], [52.23, 21.2], [52.24, 21.2]]);
+  equal(route.cumulativeKm.length, route.points.length);
+  assert(route.distanceKm > 14.7 && route.distanceKm < 14.8, 'Unexpected route distance: ' + route.distanceKm);
+  equal(route.cumulativeKm[route.cumulativeKm.length - 1], route.distanceKm);
+});
+
+test('parses the current planned WnB route', async () => {
+  const response = await fetch('../site/data/WnB.gpx', { cache: 'no-store' });
+  assert(response.ok, 'Could not load the current WnB.gpx test fixture.');
+  const route = WnBRoute.parseGpx(await response.text());
+  assert(route.title.length > 0, 'The planned route has no title.');
+  assert(route.points.length > 1, 'The planned route has no usable track points.');
+  assert(route.distanceKm > 0, 'The planned route distance is not positive.');
+});
+
+test('rejects malformed, non-track and invalid-coordinate GPX', () => {
+  throws(() => WnBRoute.parseGpx('<gpx><trk>'), /Invalid GPX XML/);
+  throws(() => WnBRoute.parseGpx('<gpx><rte/></gpx>'), /does not contain a track/);
+  throws(() => WnBRoute.parseGpx('<!DOCTYPE gpx><gpx/>'), /DOCTYPE or ENTITY/);
+  throws(() => WnBRoute.parseGpx('<gpx><trk><trkseg><trkpt lat="91" lon="21"/><trkpt lat="52" lon="21.1"/></trkseg></trk></gpx>'), /Invalid GPX coordinates/);
+  throws(() => WnBRoute.parseGpx('<gpx><trk><trkseg><trkpt lat="0x1" lon="21"/><trkpt lat="52" lon="21.1"/></trkseg></trk></gpx>'), /Invalid GPX coordinates/);
+  throws(() => WnBRoute.parseGpx('<gpx><trk><trkseg><trkpt lat="" lon="21"/><trkpt lat="52" lon="21.1"/></trkseg></trk></gpx>'), /Invalid GPX coordinates/);
+  throws(() => WnBRoute.parseGpx('<gpx><trk><trkseg><trkpt lat="52" lon="21"/><trkpt lat="52" lon="21"/></trkseg></trk></gpx>'), /at least 2 distinct/);
+  throws(() => WnBRoute.parseGpx('<gpx>' + ' '.repeat(2000000) + '</gpx>'), /exceeds 2 MB/);
+});
+
+test('serializes GPX with escaped title and can read it back', () => {
+  const points = [[52.23, 21], [52.24, 21.01]];
+  const xml = WnBRoute.serializeGpx('A & <B>', points);
+  assert(xml.includes('<name>A &amp; &lt;B&gt;</name>'), 'Title was not XML-escaped.');
+  const route = WnBRoute.parseGpx(xml);
+  equal(route.title, 'A & <B>');
+  equal(route.points, points);
+});
+
+test('normalizes duplicate points and rejects invalid exports', () => {
+  equal(WnBRoute.normalizePoints([[52, 21], [52, 21], [53, 22]], 2), [[52, 21], [53, 22]]);
+  throws(() => WnBRoute.serializeGpx('Bad', [[52, 181]]), /Invalid GPX coordinates/);
+  throws(() => WnBRoute.serializeGpx('Empty', []), /at least 1 distinct/);
+  throws(() => WnBRoute.serializeGpx('Too many', Array.from({ length: 5001 }, (_, i) => [i / 1000, i / 1000])), /exceeds 5000 distinct/);
+});
+
+test('creates safe download filenames', () => {
+  equal(WnBRoute.downloadFilename('  Trasa #1.gpx  '), 'Trasa-#1.gpx');
+  equal(WnBRoute.downloadFilename(''), 'trasa.gpx');
+});
+
+async function runTests() {
+  let failures = 0;
+  const lines = [];
+  for (const item of tests) {
+    try {
+      await item.run();
+      lines.push('PASS ' + item.name);
+    } catch (error) {
+      failures++;
+      lines.push('FAIL ' + item.name + ': ' + error.message);
+    }
+  }
+  lines.push('');
+  lines.push(failures ? failures + ' test(s) failed.' : tests.length + ' tests passed.');
+  results.textContent = lines.join('\n');
+  results.className = failures ? 'fail' : 'pass';
+  document.documentElement.dataset.testResult = failures ? 'failed' : 'passed';
+}
+runTests();
+</script>
+</body>
+</html>

@@ -62,15 +62,16 @@ if (window.location.protocol === 'http:') {
 <meta name="twitter:description" content="Wspólne przejazdy rolkowe w Warszawie.">
 <meta name="twitter:image" content="https://wtoreknabulwarach.pl/preview.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="map-theme.css">
 <style>
   html, body { height: 100%; margin: 0; }
   #splash { position: fixed; inset: 0; z-index: 2000; display: none; place-items: center; background: #14213d; opacity: 1; pointer-events: auto; transition-property: opacity; transition-timing-function: linear; }
   html.showSplash #splash { display: grid; }
   #splash img { width: min(72vw, 72vh); height: min(72vw, 72vh); object-fit: contain; }
   #splash.splashDone { opacity: 0; pointer-events: none; }
-  body { display: flex; flex-direction: column; font: 16px/1.4 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; font: 16px/1.4 var(--wnb-font); }
   header, .fabs, #menuLayer, .leaflet-control { touch-action: manipulation; }
-  header { display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; padding-top: calc(.5rem + env(safe-area-inset-top, 0px)); background: #14213d; color: #fff; }
+  header { display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; padding-top: calc(.5rem + env(safe-area-inset-top, 0px)); background: var(--wnb-navy); color: #fff; }
   .brandLogo { flex: none; width: 32px; height: 32px; object-fit: contain; }
   header h1 { flex: 1; min-width: 0; font-size: 1rem; margin: 0; font-weight: 600; }
   .burger { flex: none; width: 40px; height: 40px; margin: -.35rem -.5rem -.35rem 0; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: #fff; cursor: pointer; }
@@ -121,7 +122,7 @@ if (window.location.protocol === 'http:') {
     body.historyMode:not(.historyListMode) .historyPanel { margin: 0 auto; border: 0; border-radius: 0; }
   }
   .fabs { position: absolute; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 1000; display: flex; flex-direction: column; gap: 8px; }
-  .fab { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 10px; background: rgba(255,255,255,.95); color: #14213d; box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; }
+  .fab { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 10px; background: rgba(255,255,255,.95); color: var(--wnb-navy); box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; }
   #btnOrg.noLocation #orgIcon { stroke-width: 1.5px; stroke-dasharray: 1 3; stroke-linecap: round; }
   .gap { height: 8px; }
   .fab[hidden] { display: none; }
@@ -295,6 +296,8 @@ if (window.location.protocol === 'http:') {
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="route-core.js"></script>
+<script src="map-icons.js"></script>
 <script>
 const C = CONFIG, COL = C.COLORS;
 const $ = id => document.getElementById(id);
@@ -594,11 +597,7 @@ function orgLocationAge() {
   return (Date.now() + serverOffset) / 1000 - org.last.ts;
 }
 
-function km(a, b) {
-  const R = 6371, rad = Math.PI / 180, dLat = (b[0] - a[0]) * rad, dLon = (b[1] - a[1]) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
+const km = WnBRoute.distanceKm;
 function formatDistanceKm(distanceKm) {
   return distanceKm.toLocaleString(lang || 'pl', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' km';
 }
@@ -628,16 +627,7 @@ function weightedTailVelocity(tail) {
   }
   return weightedTime > 0 ? weightedSum / weightedTime : null;
 }
-function routeDownloadFilename(title) {
-  const safeTitle = (title || '')
-    .trim()
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/\.gpx$/i, '')
-    .replace(/^[.-]+|[.-]+$/g, '');
-  return (safeTitle || 'trasa') + '.gpx';
-}
+const routeDownloadFilename = WnBRoute.downloadFilename;
 function formIdx(n) {
   if (lang === 'pl') { const m10 = n % 10, m100 = n % 100; return n === 1 ? 0 : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) ? 1 : 2; }
   return n === 1 ? 0 : 2;
@@ -675,21 +665,11 @@ async function loadRoute(url, historicalEntry) {
       return;
     }   // brak trasy to stan celowy: POI mogą działać, bez ETA
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const xml = new DOMParser().parseFromString(await res.text(), 'application/xml');
-    const trk = xml.getElementsByTagName('trk')[0];
-    if (xml.getElementsByTagName('parsererror').length || !trk) throw new Error('GPX');
-    const nameEl = trk.getElementsByTagName('name')[0];
-    const name = (historicalEntry && historicalEntry.title) || (nameEl && nameEl.textContent.trim()) || url.split('/').pop();
-    const pts = [];
-    for (const p of trk.getElementsByTagName('trkpt')) {
-      const ll = [parseFloat(p.getAttribute('lat')), parseFloat(p.getAttribute('lon'))], last = pts[pts.length - 1];
-      if (!last || last[0] !== ll[0] || last[1] !== ll[1]) pts.push(ll);
-    }
-    if (pts.length < 2) throw new Error('GPX');
-    routeCum = [0];   // kilometraż: długość trasy od startu w kolejnych punktach (km)
-    for (let i = 1; i < pts.length; i++) routeCum.push(routeCum[i - 1] + km(pts[i - 1], pts[i]));
-    const total = routeCum[routeCum.length - 1];
-    routePts = pts;
+    const parsedRoute = WnBRoute.parseGpx(await res.text());
+    const name = (historicalEntry && historicalEntry.title) || parsedRoute.title || url.split('/').pop();
+    routePts = parsedRoute.points;
+    routeCum = parsedRoute.cumulativeKm;
+    const total = parsedRoute.distanceKm;
     routePixelCache = null;
     routePixelZoom = null;
     routeState = 'available';
@@ -697,8 +677,8 @@ async function loadRoute(url, historicalEntry) {
     routeGpxUrl = url;
     routeDistanceKm = total;
     routeDistance = formatDistanceKm(total);
-    const line = L.polyline(pts, { color: COL.route, weight: C.ROUTE_WIDTH, opacity: .9, pane: 'routePane' }).addTo(map);
-    addStartFinish(pts);
+    const line = L.polyline(routePts, { color: COL.route, weight: C.ROUTE_WIDTH, opacity: .9, pane: 'routePane' }).addTo(map);
+    addStartFinish(routePts);
     routeBounds = line.getBounds();
     map.fitBounds(routeBounds, { padding: [C.FIT_PADDING, C.FIT_PADDING] });
     prepRoute(); drawArrows(); updateFar();
@@ -1020,19 +1000,6 @@ map.on('click', e => {
 
 // ---------- punkty POI ----------
 const POI_SIZE = C.POI_ICON_SIZE_PX || 34;
-const POI_TYPES = {
-  zabka: '<circle cx="17" cy="17" r="16" fill="#1e9b4d" stroke="#fff" stroke-width="2"/>' +
-         '<ellipse cx="17" cy="20" rx="9.5" ry="6.8" fill="#fff"/>' +
-         '<circle cx="12.3" cy="12.6" r="4.3" fill="#fff"/><circle cx="21.7" cy="12.6" r="4.3" fill="#fff"/>' +
-         '<circle cx="12.3" cy="12.9" r="1.9" fill="#14213d"/><circle cx="21.7" cy="12.9" r="1.9" fill="#14213d"/>' +
-         '<path d="M11.8 20.8Q17 25.6 22.2 20.8" fill="none" stroke="#1e9b4d" stroke-width="1.7" stroke-linecap="round"/>',
-  lody:  '<circle cx="17" cy="17" r="16" fill="#ff7aa8" stroke="#fff" stroke-width="2"/>' +
-         '<path d="M11 16h12l-6 12z" fill="#d98c3f"/>' +
-         '<circle cx="17" cy="12.5" r="6.8" fill="#fff6e0"/><path d="M13.3 11.2a4 4 0 0 1 3-2.4" fill="none" stroke="#ff7aa8" stroke-width="1.5" stroke-linecap="round"/>',
-  odpoczynek: '<circle cx="17" cy="17" r="16" fill="#6c63a8" stroke="#fff" stroke-width="2"/>' +
-               '<path d="M8.5 14.5h17v4h-17zM10.5 18.5v7M23.5 18.5v7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-  default: '<circle cx="17" cy="17" r="16" fill="#14213d" stroke="#fff" stroke-width="2"/>'
-};
 function parsePos(e) {   // "52.2184, 21.0151" (wklejone z Google Maps) albo pola lat/lon
   if (typeof e.pos === 'string') {
     const m = e.pos.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
@@ -1051,7 +1018,7 @@ function parseKm(v) {    // liczba 12.524 albo tekst "12,524"
   const n = parseFloat(s.replace(',', '.'));
   return isFinite(n) && n >= 0 ? n : null;
 }
-function normalizePoiType(v) { return ['zabka', 'lody', 'odpoczynek', 'default'].includes(v) ? v : 'default'; }
+function normalizePoiType(v) { return WnBMapIcons.normalizeType(v); }
 function parseOrder(v) {
   if (typeof v !== 'number' && typeof v !== 'string') return null;
   if (!/^\d+$/.test(String(v))) return null;
@@ -1062,7 +1029,7 @@ function parseOrder(v) {
 // Kierunek ogona jest wybierany tak, żeby kółko leżało jak najdalej od trasy (liczone przy każdym przybliżeniu).
 const POI_R = POI_SIZE / 2, POI_TAIL = C.POI_TAIL_PX || 22, POI_D = POI_R + POI_TAIL;
 const POI_S = Math.ceil(2 * (POI_D + POI_R)) + 4;
-const POI_COLOR = { zabka: '#1e9b4d', lody: '#ff7aa8', odpoczynek: '#6c63a8', default: '#14213d' };
+const POI_COLOR = WnBMapIcons.colors;
 
 function distToRoute(c, px) {
   let best = Infinity;
@@ -1092,11 +1059,7 @@ function poiIcon(type, deg, order) {
   const th = deg * Math.PI / 180, ux = Math.sin(th), uy = -Math.cos(th), h = size / 2, col = POI_COLOR[type];
   const bx = h + distance * ux, by = h + distance * uy, vx = -uy, vy = ux, f = 38 * Math.PI / 180;
   const base = s => (bx + POI_R * (-ux * Math.cos(f) + s * vx * Math.sin(f))).toFixed(1) + ',' + (by + POI_R * (-uy * Math.cos(f) + s * vy * Math.sin(f))).toFixed(1);
-  let badge = POI_TYPES[type] || POI_TYPES.default;
-  if (type === 'default' && order != null) {
-    badge += '<text x="17" y="17" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-size="13" font-weight="800">' +
-      String(order).replace(/[&<>'"]/g, '') + '</text>';
-  }
+  const badge = WnBMapIcons.badgeMarkup(type, order);
   return L.divIcon({
     className: 'poi', iconSize: [size, size], iconAnchor: [h, h],
     popupAnchor: [distance * ux, distance * uy - POI_R],

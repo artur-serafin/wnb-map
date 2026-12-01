@@ -100,11 +100,22 @@ k6 run -e INGEST_URL="https://…/ingest-<SEKRET>.php" -e START_KM=9 -e SPEED_KM
 
 `load.js` i `ride.js` zapisują sztuczne pozycje do `live/latest.json` (nie uruchamiaj ich podczas prawdziwego przejazdu); po `load.js` usuń `log/requests.log`, jeśli logowanie było włączone. Adresy w skryptach wskazują środowisko testowe: po przeniesieniu na adres docelowy zmień stałą `BASE`/`URL` na początku pliku.
 
-## 5. Niezweryfikowane
+## 5. Testy wspólnego rdzenia GPX
+
+Z katalogu głównego repozytorium uruchom:
+
+```
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Otwórz `http://127.0.0.1:8000/tools/route-core-tests.html`. Strona wyświetla wynik testów
+odczytu, walidacji, kilometrażu, serializacji GPX i nazwy pliku. Test nie wysyła danych na serwer.
+
+## 6. Niezweryfikowane
 
 Android i komputer, zachowanie w tle na iPhonie przez pełne 3 godziny, kierunek z GPS i kompas w prawdziwym ruchu, dokładność ETA, progi czasowe na prawdziwych światłach, wygląd na jasnym słońcu, tryb niskiego zużycia energii w iOS oraz limity wgrywania plików na hostingu przy dużych plikach.
 
-## 6. Testy akceptacyjne trybu edycji POI
+## 7. Testy akceptacyjne trybu edycji POI
 
 | # | Scenariusz | iPhone | Android | Komputer |
 |---|---|---|---|---|
@@ -124,7 +135,7 @@ Android i komputer, zachowanie w tle na iPhonie przez pełne 3 godziny, kierunek
 | H14 | Jeden POI bez `km` wyłącza ETA dla wszystkich POI i mety; po uzupełnieniu km ETA wraca | ☐ | ☐ | ☐ |
 | H15 | Upload samych POI nie usuwa GPX; upload samego GPX usuwa stare POI; delete usuwa oba pliki i nie zwraca błędu przy braku jednego pliku | ☐ | ☐ | ☐ |
 
-## 7. Testy akceptacyjne historii tras
+## 8. Testy akceptacyjne historii tras
 
 | # | Scenariusz | iPhone | Android | Komputer |
 |---|---|---|---|---|
@@ -135,3 +146,31 @@ Android i komputer, zachowanie w tle na iPhonie przez pełne 3 godziny, kierunek
 | R5 | Podgląd pokazuje zoom, dopasowanie trasy i lokalizację Użytkownika, ale nie przycisk WnB | ☐ | ☐ | ☐ |
 | R6 | Powrót z podglądu zachowuje wyszukiwanie i pozycję listy; zamknięcie historii przywraca normalny widok | ☐ | ☐ | ☐ |
 | R7 | Linki i etykiety historii działają w PL i EN; nieznany URL lub błąd pobrania pokazuje komunikat | ☐ | ☐ | ☐ |
+
+## 9. Testy akceptacyjne edytora trasy
+
+Testuj najpierw na `wnb-test`, po wdrożeniu wzorca pod losową nazwą `editor-<sekret>.php`.
+Nie zapisuj testowej trasy na stronie docelowej. Przed testami zapisz kopię GPX i POI ze
+środowiska testowego, aby móc przywrócić stan po testach backendu.
+
+| # | Scenariusz | iPhone | Android | Komputer |
+|---|---|---|---|---|
+| T1 | Sekretna strona edytora ładuje mapę i POI; nie ma pozycji WnB ani Użytkownika; POI nie można przesunąć ani edytować | ☐ | ☐ | ☐ |
+| T2 | Przy istniejącym GPX wczytuje się trasa i nazwa; przy 404 jest pusta mapa, bez trasy, ale POI nadal są widoczne | ☐ | ☐ | ☐ |
+| T3 | Zmiana nazwy, rysowanie, import i czyszczenie nie zmieniają plików serwera; odświeżenie odrzuca niezapisane zmiany po natywnym ostrzeżeniu | ☐ | ☐ | ☐ |
+| T4 | Kliknięcia pustej mapy dodają kolejne punkty i odcinki; Start nie ma opcji usunięcia, pozostałe uchwyty można krótko kliknąć, długo kliknąć (menu) i przeciągać; przy gęstych punktach pomaga zoom | ☐ | ☐ | ☐ |
+| T5 | Krótki klik trasy pokazuje km; przytrzymanie odcinka pokazuje podgląd punktu przed puszczeniem, a puszczenie zatwierdza wstawienie; „Usuń wszystkie przed/za” zachowuje zaznaczony punkt | ☐ | ☐ | ☐ |
+| T6 | Tytuł i łączny kilometraż reagują na zmianę trasy; „Pokaż całą trasę”, zoom i menu działają w PL/EN | ☐ | ☐ | ☐ |
+| T7 | Import poprawnego GPX z dysku zastępuje lokalną trasę i nazwę; błędny, zbyt duży lub jedno-punktowy GPX nie zastępuje poprzedniego stanu | ☐ | ☐ | ☐ |
+| T8 | Download GPX jest ukryty dla pustej trasy; dla trasy pobrany plik ma poprawną nazwę, tytuł i punkty oraz otwiera się w edytorze/publicznym widoku | ☐ | ☐ | ☐ |
+| T9 | Zapis istniejącej trasy wymaga potwierdzenia, tworzy/zastępuje `WnB.gpx.prev`, zapisuje nowy GPX i nie zmienia `poi.json` | ☐ | ☐ | ☐ |
+| T10 | Wyczyść wymaga potwierdzenia i działa lokalnie; zapis pustej trasy po potwierdzeniu usuwa tylko `WnB.gpx`, zachowuje `.prev` i POI | ☐ | ☐ | ☐ |
+| T11 | Sekret niepoprawny/nieobecny uniemożliwia `verify`, `save` i `delete`; utrata sieci lub błąd zapisu pozostawia zmiany lokalne i pokazuje błąd | ☐ | ☐ | ☐ |
+| T12 | Po zapisaniu jedna karta publiczna widzi aktualną trasę; import/download nie tworzy wpisu historii ani żądania zapisu do serwera | ☐ | ☐ | ☐ |
+| T13 | Zmiana lokalna podczas oczekiwania na odpowiedź zapisu nie zostaje oznaczona jako zapisana ani nadpisana odpowiedzią; kolejne zapisy nie startują równolegle | ☐ | ☐ | ☐ |
+
+Przed wdrożeniem na hostingu sprawdź składnię PHP poleceniem
+`php -l server/editor-ZMIEN-MNIE.php`. Po wdrożeniu przetestuj POST `verify` z poprawnym i błędnym
+sekretem, `save` z poprawnym, niepoprawnym i zbyt dużym GPX oraz `delete`; kontroluj po każdej
+operacji, że modyfikowany jest wyłącznie `data/WnB.gpx` (poza jego kopią `.prev`) i że blokady
+oraz pliki tymczasowe nie są publicznie dostępne.

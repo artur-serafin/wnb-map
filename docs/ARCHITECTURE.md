@@ -11,6 +11,7 @@ flowchart LR
   subgraph Organizator
     T[Traccar Client<br/>iPhone, w tle]
     U[Strona upload<br/>GPX + poi.json]
+    E[Edytor trasy<br/>lokalny GPX + jawny zapis]
   end
   subgraph "Hosting OVH Personal (Apache + PHP)"
     I[ingest-SEKRET.php]
@@ -19,6 +20,7 @@ flowchart LR
     H[(gpx-history/*.gpx<br/>routes.json)]
     S[index.html + config.js + lang/*.json]
     UP[upload-SEKRET.php]
+    RE[editor-SEKRET.php]
   end
   subgraph Uczestnik
     B[Przeglądarka mobilna]
@@ -26,6 +28,8 @@ flowchart LR
   T -- "HTTPS POST co ~25 m ruchu" --> I --> L
   U --> UP --> D
   UP --> H
+  E --> RE
+  RE --> D
   B -- "co 8 s" --> L
   B -- "raz przy otwarciu" --> D
   B --> S
@@ -46,7 +50,11 @@ Cechy: brak logowania Uczestników, brak bazy danych, pozycje Uczestników nigdz
 | `update-<sekret>.php` | PHP | opcjonalny endpoint trybu edycji: verify/save POI, walidacja i atomowa podmiana |
 | `data/WnB.gpx`, `data/poi.json` | pliki statyczne | bieżąca trasa i punkty |
 | `gpx-history/*.gpx`, `gpx-history/routes.json` | pliki statyczne | archiwum tras i indeks JSON z nazwą oraz długością |
-| `index.html` + `config.js` + `lang/*.json` | HTML/JS, Leaflet 1.9.4 | cała logika po stronie przeglądarki |
+| `index.html` + `config.js` + `lang/*.json` | HTML/JS, Leaflet 1.9.4 | widok mapy, konfiguracja i teksty |
+| `route-core.js` | JavaScript bez zewnętrznych zależności | wspólne parsowanie, walidacja i obliczenia GPX; serializacja GPX |
+| `map-theme.css`, `map-icons.js` | CSS/JavaScript | wspólne tokeny wizualne i grafiki POI dla mapy publicznej i edytora |
+| `editor.js`, `editor.css` | JavaScript/CSS, Leaflet 1.9.4 | lokalna edycja trasy, import/eksport GPX i jawny zapis |
+| `editor-<sekret>.php` (wzorzec `server/editor-ZMIEN-MNIE.php`) | PHP | widok edytora, weryfikacja sekretu, zapis/usunięcie tylko `WnB.gpx` |
 | `.htaccess` | Apache | brak listingu, blokada `*.lock/.tmp/.log/.prev`, `nosniff`, `no-cache` dla `latest.json` |
 | Hosting | OVH Personal (Apache, PHP 8.5, FTP, SSL) | bez CDN, bez procesów w tle |
 
@@ -71,7 +79,21 @@ Do początkowego zbudowania lub odtworzenia indeksu z plików GPX służy tymcza
 
 Widok historii jest częścią `index.html`; `?history=list` otwiera listę, a `?history=<nazwa-pliku.gpx>` bezpośredni podgląd trasy. Lista sortuje nazwy plików malejąco, z naturalnym sortowaniem liczb, filtruje po nazwie podczas wpisywania i zachowuje wyszukiwanie w adresie. Powrót z podglądu przywraca frazę i pozycję listy. Samą listę przewija osobny obszar poniżej wyszukiwarki, bez widocznego paska przewijania; nagłówek, nawigacja i wyszukiwarka pozostają przyklejone do miejsca. Historia nie pobiera bieżącej trasy, POI ani `latest.json`: lista pokazuje samą mapę Warszawy, a podgląd rysuje wyłącznie archiwalny GPX. Lokalizacja Użytkownika jest uruchamiana automatycznie tylko w podglądzie, a przycisk lokalizacji WnB jest tam ukryty.
 
-## 4. Logika po stronie przeglądarki (wszystko w `index.html`)
+## 4. Logika po stronie przeglądarki
+
+`index.html` obsługuje widoki mapy i ich interakcje. Wspólne operacje GPX znajdują się w
+`route-core.js`: odczyt pierwszego śladu `<trk>`, walidacja współrzędnych, pomijanie kolejnych
+identycznych punktów, ograniczenie do 2 MB i 5000 punktów, odrzucanie DOCTYPE/ENTITY, długość i kilometraż narastający, generowanie GPX oraz bezpieczna nazwa
+pobieranego pliku. Moduł nie zależy od Leaflet; strona publiczna korzysta z jego funkcji przy
+wczytywaniu trasy i obliczaniu odległości.
+
+Widok edytora jest osobną stroną PHP, ale używa tego samego rdzenia GPX, konfiguracji,
+języków, tokenów stylu i grafiki POI. Nie uruchamia odświeżania pozycji WnB ani lokalizacji
+Użytkownika. Punkty POI są pobierane i wyświetlane tylko do odczytu. Edycje, import lokalnego
+pliku i pobieranie GPX nie wysyłają zmian na serwer. Dopiero jawna akcja zapisu wysyła GPX do
+sekretnego endpointu; endpoint waliduje trasę, tworzy `WnB.gpx.prev` i atomowo zastępuje
+`WnB.gpx`, nie zmieniając `poi.json`. Zapis pustej trasy usuwa wyłącznie `WnB.gpx` i zachowuje
+jej kopię `.prev`.
 
 - **Stany WnB** (czas od ostatniej pozycji): do 15 s prędkość; powyżej dopisek „X temu"; po 90 s (jechał) „Prawdopodobny postój"; po 480 s znacznik i kropka przycisku WnB są szare z takim samym ciemnym obrysem, bez stałego statusu, a dymek znacznika pokazuje wiek pozycji; kliknięcie przycisku centruje mapę na ostatnim punkcie i pokazuje status tymczasowy; po 900 s znacznik znika, a kropka przycisku pozostaje szara z kropkowanym obrysem, kliknięcie nie centruje mapy. Przycisk zachowuje wygląd pozostałych przycisków. „Postój" = ostatnia prędkość < 2 km/h lub jej brak (heartbeat). Progi i zachowanie znacznika pozostają w `config.js`; po 900 s nie wyświetla się osobny status „Udostępnianie zakończone".
 - **Komunikacja stanów trasy i WnB** (niezależna od POI): bez trasy i znacznika pojawia się półprzezroczysta plansza z informacją o publikacji i stałym terminie startu; z samą trasą tytuł informuje o najbliższej planowanej trasie; bez trasy, ale ze znacznikiem tytuł zachęca do dołączenia; z trasą i znacznikiem tytuł ma formę „Dołącz do nas: {tytuł} – {długość}”. Plansza jest ukryta w trybie edycji POI.
@@ -94,6 +116,7 @@ Widok historii jest częścią `index.html`; `?history=list` otwiera listę, a `
 |---|---|
 | Obca osoba wysyła fałszywą pozycję | adres `ingest` zawiera sekret (≥ 24 znaki); wymiana sekretu opisana w `RUNBOOK.md` |
 | Obca osoba podmienia trasę | adres `upload` zawiera sekret; jedna kopia `.prev`; walidacja wgrywanych plików |
+| Obca osoba zapisuje trasę z edytora | sekret w nazwie endpointu edytora; każda operacja POST ponownie weryfikuje sekret stałoczasowo; serwer akceptuje tylko poprawny GPX |
 | Złośliwy lub uszkodzony plik | limity rozmiaru, walidacja XML/JSON, odrzucenie DOCTYPE/ENTITY, zapis tylko pod stałymi nazwami, atomowa podmiana, wszystkie wyjścia escapowane |
 | Wyciek sekretu przez nagłówek Referer | strona `upload`: `Referrer-Policy: no-referrer`, `noindex` |
 | Pliki robocze i logi dostępne z internetu | `.htaccess` blokuje `*.lock, *.tmp, *.log, *.prev`, wyłączony listing katalogów |
@@ -260,3 +283,57 @@ Upload może wysłać pojedynczo GPX lub POI:
 - przy usunięciu każdy istniejący plik jest usuwany osobno i brak drugiego pliku nie jest błędem.
 
 Stare POI są usuwane przy nowej trasie, ponieważ nowe punkty powinny odnosić się do nowej mapy.
+
+## 10. Edytor trasy
+
+### 10.1 Strona i uprawnienia
+
+`server/editor-ZMIEN-MNIE.php` jest wzorcem PHP do skopiowania do katalogu głównego strony i
+zmiany nazwy na `editor-<losowy-sekret>.php` (24–128 znaków `[A-Za-z0-9_-]`). Sekret jest
+wyprowadzany z nazwy skryptu, sprawdzany stałoczasowo przy `verify`, `save` i `delete`, i nie
+jest przechowywany w repozytorium. Sam adres sekretnej strony stanowi zaproszenie do edytora;
+sekret jest także wymagany w każdym żądaniu modyfikującym pliki.
+
+PHP renderuje tylko szkielet strony. Widok korzysta z istniejących `config.js`, plików językowych,
+`route-core.js`, Leaflet i `map-icons.js`. Wspólne `map-theme.css` i ikony POI są wykorzystywane
+również przez `index.html`; duża logika bieżącej mapy nie jest przenoszona ani przebudowywana.
+
+### 10.2 Stan i operacje na GPX
+
+- Przy poprawnym `data/WnB.gpx` edytor wczytuje pierwszy ślad. Przy HTTP 404 pokazuje pustą trasę,
+  ale nadal pobiera i pokazuje POI.
+- Nazwa, punkty i linia są stanem wyłącznie w przeglądarce do chwili jawnego zapisu. Nazwa i
+  kilometraż sumaryczny są w nagłówku.
+- Import czyta wybrany plik przez File API (pierwszy `<trk>`); pobieranie tworzy GPX z pamięci
+  przez `Blob`. Żaden z tych przepływów nie przesyła pliku na serwer.
+- Przy zapisie trasy z co najmniej dwoma różnymi punktami PHP tworzy `.prev` i atomowo podmienia
+  wyłącznie `data/WnB.gpx`. Jeżeli zapisana lokalnie trasa została wyczyszczona, jawny zapis po
+  potwierdzeniu usuwa `WnB.gpx`, zachowując `.prev`. POI pozostają nienaruszone; nie powstaje
+  wpis w historii.
+- Bieżące punkty POI są widoczne i mogą pokazywać informacyjny dymek, ale nie są przeciągane,
+  dodawane ani usuwane przez edytor trasy.
+
+### 10.3 Gesty i narzędzia
+
+Kliknięcie mapy poza trasą dopisuje punkt; pierwszy punkt jest oznaczony jako Start, a następne
+nie mają osobnego oznaczenia mety. Krótki klik punktu trasy usuwa go z wyjątkiem Startu. Długi
+klik punktu otwiera menu usuwania wybranego punktu lub punktów przed/za nim. Przeciągnięcie
+punktu zmienia jego współrzędne. Krótki klik odcinka pokazuje kilometraż, a przytrzymanie odcinka
+przez 600 ms pokazuje podgląd nowego punktu; puszczenie wskaźnika zatwierdza wstawienie go na
+najbliższym miejscu trasy. Uchwyty punktów są pokazywane i wybierane, gdy są od siebie oddalone
+co najmniej 14 pikseli ekranu; przy gęstych odcinkach należy przybliżyć mapę, aby wybrać punkt,
+zamiast mierzyć kilometraż linii. Przeciąganie pustego obszaru mapy zachowuje możliwość
+przesuwania widoku.
+
+Narzędzia obejmują lokalny import GPX, lokalny eksport GPX, zapis/wyczyszczenie trasy, zoom i
+dopasowanie trasy. Przed opuszczeniem strony przeglądarka ostrzega, jeśli lokalny stan różni się
+od zapisanego. Publiczna mapa nie pokazuje dodatkowo `WnB` ani lokalizacji Użytkownika.
+
+### 10.4 Wdrożenie
+
+Wgraj do katalogu strony pliki `editor.css`, `editor.js`, `map-theme.css`, `map-icons.js` i
+zaktualizowany `index.html`; skopiuj wzorzec PHP do tego katalogu i zmień nazwę na sekretne
+`editor-<sekret>.php`. Nie wgrywaj pliku pod literalną nazwą `editor-ZMIEN-MNIE.php`. Testy i
+checklista akceptacyjna znajdują się w `docs/TESTING.md`. Przed pierwszym zapisem sprawdź na
+środowisku testowym, że serwer tworzy/zastępuje `data/WnB.gpx.prev` oraz że `data/poi.json`
+pozostaje bez zmian.
