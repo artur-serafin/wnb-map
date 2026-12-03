@@ -6,3 +6,9 @@
   --wnb-green: #2a9d8f;
   --wnb-font: system-ui, sans-serif;
 }
+.poiPopup .leaflet-popup-content {
+  max-width: calc(100vw - 48px);
+  line-height: 1.35;
+}
+.poiPopupContent { overflow-wrap: anywhere; }
+.poiPopupDistance { white-space: nowrap; }

@@ -222,21 +222,13 @@
   }
 
   function addPoiPopup(marker, poi) {
-    const name = typeof poi.name === 'string' ? poi.name.trim() : '';
-    const kmValue = poi.km == null ? '' : String(poi.km).trim();
-    if (!name && !kmValue) return;
-    const content = document.createElement('div');
-    if (name) {
-      const title = document.createElement('strong');
-      title.textContent = name;
-      content.appendChild(title);
-    }
-    if (kmValue) {
-      const distance = document.createElement('div');
-      distance.textContent = kmValue + ' km';
-      content.appendChild(distance);
-    }
-    marker.bindPopup(content);
+    const content = WnBPoiPopup.createContent(poi.name, poi.km, language);
+    if (!content.hasChildNodes()) return;
+    marker.bindPopup(content, {
+      className: 'poiPopup',
+      maxWidth: WnBPoiPopup.MAX_WIDTH,
+      minWidth: 0
+    });
   }
 
   async function loadPois() {

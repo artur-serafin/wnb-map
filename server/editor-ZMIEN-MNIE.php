@@ -272,6 +272,7 @@ $editorConfig = json_encode(
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="route-core.js"></script>
 <script src="map-icons.js"></script>
+<script src="poi-popup.js"></script>
 <script>window.WNB_EDITOR = <?php echo $editorConfig; ?>;</script>
 <script src="editor.js"></script>
 </body>

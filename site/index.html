@@ -298,6 +298,7 @@ if (window.location.protocol === 'http:') {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="route-core.js"></script>
 <script src="map-icons.js"></script>
+<script src="poi-popup.js"></script>
 <script>
 const C = CONFIG, COL = C.COLORS;
 const $ = id => document.getElementById(id);
@@ -1118,13 +1119,17 @@ function updateEditRouteLinks() {
 function addPoi(e) {
   const type = normalizePoiType(e && e.type), ll = e && parsePos(e);
   if (!ll) { console.warn('poi.json: pominięto wpis', e); return; }
-  const kmv = parseKm(e.km), order = parseOrder(e.order), box = document.createElement('div');
-  const name = document.createElement('div'); name.textContent = e.name || ''; box.appendChild(name);
-  if (kmv != null) { const k = document.createElement('div'); k.className = 'sub'; k.textContent = fmtKm(kmv); box.appendChild(k); }
-  const hasPopup = Boolean((e.name || '').trim() || kmv != null);
+  const kmv = parseKm(e.km), order = parseOrder(e.order);
+  const box = WnBPoiPopup.createContent(e.name, kmv, lang);
   const marker = L.marker(ll, { icon: poiIcon(type, 0, order), zIndexOffset: 500, keyboard: false, draggable: editMode })
     .addTo(map);
-  if (hasPopup) marker.bindPopup(box, { closeButton: false, autoPan: false, className: 'kmpop' });
+  if (box.hasChildNodes()) marker.bindPopup(box, {
+    closeButton: false,
+    autoPan: false,
+    className: 'poiPopup',
+    maxWidth: WnBPoiPopup.MAX_WIDTH,
+    minWidth: 0
+  });
   poiList.push({ type, name: e.name || '', ll, km: kmv, order, marker, raw: e });
 }
 function placePois() {
@@ -1283,17 +1288,7 @@ async function loadPoi() {   // plik POI jest opcjonalny
     });
   }
   function poiPopupContent(p) {
-    const box = document.createElement('div');
-    const name = document.createElement('div');
-    name.textContent = p.name || '';
-    box.appendChild(name);
-    if (p.km != null && p.km !== '') {
-      const km = document.createElement('div');
-      km.className = 'sub';
-      km.textContent = fmtKm(parseKm(p.km));
-      box.appendChild(km);
-    }
-    return box;
+    return WnBPoiPopup.createContent(p.name, parseKm(p.km), lang);
   }
   function updateEditorOptions() {
     const select = $('poiOrder');

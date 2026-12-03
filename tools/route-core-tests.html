@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GPX core tests</title>
+<title>Map frontend tests</title>
 <style>
   body { margin: 2rem; font: 16px/1.5 system-ui, sans-serif; color: #14213d; }
   .pass { color: #16794b; }
@@ -11,9 +11,10 @@
 </style>
 </head>
 <body>
-<h1>GPX core tests</h1>
+<h1>Map frontend tests</h1>
 <pre id="results" aria-live="polite"></pre>
 <script src="../site/route-core.js"></script>
+<script src="../site/poi-popup.js"></script>
 <script>
 const results = document.getElementById('results');
 const tests = [];
@@ -84,6 +85,27 @@ test('normalizes duplicate points and rejects invalid exports', () => {
 test('creates safe download filenames', () => {
   equal(WnBRoute.downloadFilename('  Trasa #1.gpx  '), 'Trasa-#1.gpx');
   equal(WnBRoute.downloadFilename(''), 'trasa.gpx');
+});
+
+test('formats POI distances to one locale-aware decimal place', () => {
+  equal(WnBPoiPopup.formatDistance(10.44, 'pl'), '10,4 km');
+  equal(WnBPoiPopup.formatDistance(10.45, 'pl'), '10,5 km');
+  equal(WnBPoiPopup.formatDistance(10.44, 'en'), '10.4 km');
+  equal(WnBPoiPopup.formatDistance('', 'pl'), '');
+  equal(WnBPoiPopup.formatDistance('invalid', 'pl'), '');
+});
+
+test('builds a single-line POI label with a complete distance suffix', () => {
+  const content = WnBPoiPopup.createContent('Żabka na Starym Mieście', 10.44, 'pl');
+  equal(content.textContent, 'Żabka na Starym Mieście - 10,4 km');
+  equal(content.children.length, 2);
+  equal(content.children[0].className, 'poiPopupName');
+  equal(content.children[1].className, 'poiPopupDistance');
+  equal(WnBPoiPopup.createContent('', null, 'pl').childNodes.length, 0);
+
+  const untrustedName = WnBPoiPopup.createContent('<img src=x>', null, 'pl');
+  equal(untrustedName.textContent, '<img src=x>');
+  equal(untrustedName.querySelector('img'), null);
 });
 
 async function runTests() {
