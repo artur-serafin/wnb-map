@@ -26,6 +26,7 @@ Sekrety przechowuj w menedżerze haseł. To jedyne zabezpieczenie: kto zna adres
 ```
 (katalog główny strony)
 ├── index.html, config.js          strona i jej ustawienia
+├── index.php                      generuje metadane social media przed zwróceniem index.html
 ├── lang/pl.json, en.json          teksty interfejsu
 ├── data/WnB.gpx, poi.json         bieżąca trasa i punkty (zmieniasz przez stronę upload)
 ├── data/*.prev                    poprzednia wersja każdego pliku (zablokowane z internetu)
@@ -45,6 +46,10 @@ Sekrety przechowuj w menedżerze haseł. To jedyne zabezpieczenie: kto zna adres
 2. Wgraj wzorzec `generate-routes-ZMIEN-MNIE.php` do tego folderu i **zmień jego nazwę** na `generate-routes-<LOSOWY_SEKRET>.php`. Użyj innego sekretu niż dla pozostałych skryptów (PowerShell: `[guid]::NewGuid().ToString('N')`).
 3. Otwórz przez HTTPS adres skryptu i naciśnij „Wygeneruj routes.json”. Samo otwarcie strony niczego nie zapisuje.
 4. Po powodzeniu sprawdź liczbę tras i usuń skrypt z serwera.
+
+Strona główna oraz adresy `index.html?history=...` muszą być obsługiwane przez PHP.
+Reguła w `.htaccess` wybiera `index.php` dla strony głównej i przekierowuje wewnętrznie
+bezpośrednie żądania `index.html`; parametry zapytania pozostają zachowane.
 
 Generator przegląda pliki `.gpx` tylko w tym folderze, zapisuje nazwę pliku, tytuł pierwszego śladu i długość zaokrągloną do 0,1 km. Weryfikuje GPX przed zapisem; jeśli choć jeden plik jest niepoprawny, pokazuje listę błędów i pozostawia dotychczasowy `routes.json` bez zmian. Udane generowanie atomowo zastępuje indeks.
 

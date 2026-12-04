@@ -26,7 +26,8 @@ dotarcia do kolejnych punktów.
 
 ```text
 site/
-  index.html       mapa i cała logika przeglądarki
+  index.php        serwerowe metadane strony i odpowiedź HTML
+  index.html       szablon mapy i cała logika przeglądarki
   config.js        konfiguracja i teksty ustawień
   lang/            tłumaczenia PL/EN
   data/            WnB.gpx i poi.json

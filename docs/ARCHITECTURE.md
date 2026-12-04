@@ -18,7 +18,7 @@ flowchart LR
     L[(live/latest.json)]
     D[(data/WnB.gpx<br/>data/poi.json)]
     H[(gpx-history/*.gpx<br/>routes.json)]
-    S[index.html + config.js + lang/*.json]
+    S[index.php + index.html + config.js + lang/*.json]
     UP[upload-SEKRET.php]
     RE[editor-SEKRET.php]
   end
@@ -50,12 +50,13 @@ Cechy: brak logowania Uczestników, brak bazy danych, pozycje Uczestników nigdz
 | `update-<sekret>.php` | PHP | opcjonalny endpoint trybu edycji: verify/save POI, walidacja i atomowa podmiana |
 | `data/WnB.gpx`, `data/poi.json` | pliki statyczne | bieżąca trasa i punkty |
 | `gpx-history/*.gpx`, `gpx-history/routes.json` | pliki statyczne | archiwum tras i indeks JSON z nazwą oraz długością |
-| `index.html` + `config.js` + `lang/*.json` | HTML/JS, Leaflet 1.9.4 | widok mapy, konfiguracja i teksty |
+| `index.php` | PHP | generuje `<title>` i metadane social media na podstawie URL-u oraz GPX |
+| `index.html` + `config.js` + `lang/*.json` | HTML/JS, Leaflet 1.9.4 | szablon widoku mapy, konfiguracja i teksty |
 | `route-core.js` | JavaScript bez zewnętrznych zależności | wspólne parsowanie, walidacja i obliczenia GPX; serializacja GPX |
 | `map-theme.css`, `map-icons.js` | CSS/JavaScript | wspólne tokeny wizualne i grafiki POI dla mapy publicznej i edytora |
 | `editor.js`, `editor.css` | JavaScript/CSS, Leaflet 1.9.4 | lokalna edycja trasy, import/eksport GPX i jawny zapis |
 | `editor-<sekret>.php` (wzorzec `server/editor-ZMIEN-MNIE.php`) | PHP | widok edytora, weryfikacja sekretu, zapis/usunięcie tylko `WnB.gpx` |
-| `.htaccess` | Apache | brak listingu, blokada `*.lock/.tmp/.log/.prev`, `nosniff`, `no-cache` dla `latest.json` |
+| `.htaccess` | Apache | routing strony do `index.php`, brak listingu, blokada plików roboczych, `nosniff`, `no-cache` dla `latest.json` |
 | Hosting | OVH Personal (Apache, PHP 8.5, FTP, SSL) | bez CDN, bez procesów w tle |
 
 Zewnętrzne zależności: kafelki OpenStreetMap (bez gwarancji dostępności, wymagany Referer i atrybucja), cdnjs (Leaflet), MapMyRun (tylko do rysowania trasy), aplikacja Traccar Client.
@@ -78,6 +79,8 @@ Zewnętrzne zależności: kafelki OpenStreetMap (bez gwarancji dostępności, wy
 Do początkowego zbudowania lub odtworzenia indeksu z plików GPX służy tymczasowy `gpx-history/generate-routes-<sekret>.php`. Po sprawdzeniu wszystkich plików atomowo zastępuje `routes.json`; błąd walidacji nie zmienia istniejącego indeksu. Skrypt należy usunąć po użyciu.
 
 Widok historii jest częścią `index.html`; `?history=list` otwiera listę, a `?history=<nazwa-pliku.gpx>` bezpośredni podgląd trasy. Lista sortuje nazwy plików malejąco, z naturalnym sortowaniem liczb, filtruje po nazwie podczas wpisywania i zachowuje wyszukiwanie w adresie. Powrót z podglądu przywraca frazę i pozycję listy. Samą listę przewija osobny obszar poniżej wyszukiwarki, bez widocznego paska przewijania; nagłówek, nawigacja i wyszukiwarka pozostają przyklejone do miejsca. Historia nie pobiera bieżącej trasy, POI ani `latest.json`: lista pokazuje samą mapę Warszawy, a podgląd rysuje wyłącznie archiwalny GPX. Lokalizacja Użytkownika jest uruchamiana automatycznie tylko w podglądzie, a przycisk lokalizacji WnB jest tam ukryty.
+
+Apache kieruje stronę główną i bezpośrednie żądania `index.html` do `index.php`. PHP wybiera tytuł dla strony głównej, listy historii lub wskazanej trasy historycznej, a następnie wstawia go do `<title>`, `og:title` i `twitter:title` w szablonie HTML. Widoki i ich logika nadal działają po stronie przeglądarki.
 
 ## 4. Logika po stronie przeglądarki
 
@@ -149,7 +152,7 @@ Aktualne optymalizacje klienta:
 
 ```
 docs/     dokumenty
-site/     kopia 1:1 do katalogu głównego strony (index.html, config.js, .htaccess, lang/, data/)
+site/     kopia 1:1 do katalogu głównego strony (index.php, index.html, config.js, .htaccess, lang/, data/)
 server/   wzorce skryptów PHP (bez sekretów)
 tools/    testy i symulator (k6)
 ```
