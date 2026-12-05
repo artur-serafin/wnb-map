@@ -47,7 +47,7 @@ const CONFIG = {
   ETA_SPEED_MODE: 'vel',             // średnia prędkości dla ETA: 'loc' = odległość punktów ogona, 'vel' = prędkość Traccar
   ETA_MAX_SPEED_KMH: 60,             // maksymalna prędkość używana przez tryb 'vel'; błądne wartości wyżej są odrzucane
   SHOW_GLOW: true,                  // false = wyłącz poświatę
-  GLOW_SIZE_PX: 220,                // wielkość poświaty (px)
+  GLOW_SIZE_PX: 180,                // wielkość poświaty (px)
   GLOW_OPACITY: 0.8,                // intensywność przy samym brzegu (0 do 1)
   GLOW_VISIBLE_MARGIN_PX: 28,       // WnB bliżej brzegu ekranu niż tyle px liczymy jako "poza ekranem"
   GLOW_SHOW_DISTANCE: false,         // true = obok poświaty napis z odległością od Uczestnika

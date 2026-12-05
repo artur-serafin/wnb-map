@@ -681,9 +681,15 @@ async function loadRoute(url, historicalEntry) {
     const line = L.polyline(routePts, { color: COL.route, weight: C.ROUTE_WIDTH, opacity: .9, pane: 'routePane' }).addTo(map);
     addStartFinish(routePts);
     routeBounds = line.getBounds();
-    map.fitBounds(routeBounds, { padding: [C.FIT_PADDING, C.FIT_PADDING] });
-    prepRoute(); drawArrows(); updateFar();
     if (!historical) await loadPoi();
+    const initialBounds = L.latLngBounds(routeBounds);
+    if (!historical) poiList.forEach(poi => initialBounds.extend(poi.ll));
+    const poiPadding = !historical && poiList.length
+      ? (editMode ? 2 : 1) * (C.POI_TAIL_PX || 22) + (C.POI_ICON_SIZE_PX || 34)
+      : 0;
+    const fitPadding = C.FIT_PADDING + poiPadding;
+    map.fitBounds(initialBounds, { padding: [fitPadding, fitPadding] });
+    prepRoute(); drawArrows(); updateFar();
     updateProgress(); renderEta();
     document.title = historical ? name + ' – ' + routeDistance : name;
     renderPageState();
